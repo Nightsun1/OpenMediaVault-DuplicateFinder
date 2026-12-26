@@ -1,0 +1,4 @@
+# Enforce consistent LF line endings for Linux/Debian/OMV plugin files
+* text=auto eol=lf
+*.bat text eol=crlf
+*.ps1 text eol=crlf

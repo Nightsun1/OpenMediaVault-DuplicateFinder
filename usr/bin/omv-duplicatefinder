@@ -1,0 +1,2 @@
+#!/bin/sh
+exec /usr/bin/python3 /usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py "$@"

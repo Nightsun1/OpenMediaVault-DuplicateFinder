@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="it" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ricerca Duplicati — OpenMediaVault</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="topbar">
+      <div class="topbar-left">
+        <a href="/" class="btn-icon" title="Torna a OpenMediaVault">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </a>
+        <div class="brand">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" class="brand-icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          <div>
+            <h1>Ricerca Duplicati</h1>
+            <span class="subtitle">OpenMediaVault Plugin</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="topbar-center">
+        <button id="bgStatusPill" class="bg-pill hidden" type="button" title="Vai allo stato scansione">
+          <span class="pulse-dot"></span>
+          <span id="bgStatusPillText">Scansione in corso: 0%</span>
+        </button>
+      </div>
+
+      <div class="topbar-right">
+        <button id="btnBrowserNotif" class="btn-icon" type="button" title="Abilita notifiche desktop del browser">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 22c1.1 0 2-.9 2-2h-4a2 2 0 0 0 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2zm-2 1H8v-6c0-2.48 1.51-4.5 4-4.5s4 2.02 4 4.5v6z"/></svg>
+        </button>
+        <div class="notif-wrapper">
+          <button id="btnNotifPanel" class="btn-icon" type="button" title="Notifiche">
+            <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H5.17L4 17.17V4h16v12z"/></svg>
+            <span id="notifBadge" class="badge hidden">0</span>
+          </button>
+          <div id="notifPanel" class="notif-panel hidden">
+            <div class="notif-panel-header">
+              <strong>Notifiche</strong>
+              <button id="btnDismissAllNotif" class="btn-link" type="button">Segna tutte lette</button>
+            </div>
+            <div id="notifList" class="notif-list">
+              <div class="empty-inline">Nessuna notifica.</div>
+            </div>
+          </div>
+        </div>
+        <button id="btnThemeToggle" class="btn-icon" type="button" title="Cambia tema chiaro/scuro">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Navigation Tabs -->
+    <nav class="tabs-bar" role="tablist">
+      <button class="tab-btn active" data-tab="scan" role="tab" aria-selected="true">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>
+        Nuova Scansione
+      </button>
+      <button class="tab-btn" data-tab="results" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M3 13h2v-2H3v2zm0 4h2v-2H3v2zm0-8h2V7H3v2zm4 4h14v-2H7v2zm0 4h14v-2H7v2zM7 7v2h14V7H7z"/></svg>
+        Risultati Duplicati
+        <span id="tabResultsBadge" class="tab-badge hidden">0</span>
+      </button>
+      <button class="tab-btn" data-tab="history" role="tab" aria-selected="false">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+        Cronologia
+      </button>
+    </nav>
+
+    <!-- Main Content -->
+    <main class="main-content">
+      <!-- Live Background Progress Card (shown when running or just finished/error) -->
+      <section id="progressCard" class="card progress-card hidden">
+        <div class="progress-header">
+          <div>
+            <div class="progress-title-row">
+              <span id="progressStatusBadge" class="status-chip status-running">In corso</span>
+              <h2 id="progressTitle">Ricerca duplicati in background</h2>
+            </div>
+            <p id="progressPhaseLabel" class="muted">Avvio processo...</p>
+          </div>
+          <div class="progress-percent-box">
+            <span id="progressPercent">0.0%</span>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div id="progressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <div class="progress-stats-grid">
+          <div class="stat-mini">
+            <span class="stat-label">File analizzati</span>
+            <strong id="progFilesScanned">0</strong>
+          </div>
+          <div class="stat-mini">
+            <span class="stat-label">Candidati</span>
+            <strong id="progCandidates">0</strong>
+          </div>
+          <div class="stat-mini">
+            <span class="stat-label">Velocità</span>
+            <strong id="progSpeed">—</strong>
+          </div>
+          <div class="stat-mini">
+            <span class="stat-label">Tempo residuo (ETA)</span>
+            <strong id="progEta">—</strong>
+          </div>
+          <div class="stat-mini">
+            <span class="stat-label">Gruppi trovati</span>
+            <strong id="progGroups">0</strong>
+          </div>
+          <div class="stat-mini">
+            <span class="stat-label">Spazio recuperabile</span>
+            <strong id="progWasted">0 B</strong>
+          </div>
+        </div>
+        <div id="progCurrentFile" class="current-file-line muted"></div>
+        <div class="progress-actions">
+          <span class="muted small">Puoi chiudere questa pagina o tornare a OpenMediaVault: la scansione prosegue in background.</span>
+          <div class="btn-group">
+            <button id="btnViewProgressResults" class="btn btn-primary hidden" type="button">Visualizza Duplicati</button>
+            <button id="btnCancelScan" class="btn btn-danger-outline hidden" type="button">Annulla Scansione</button>
+            <button id="btnHideProgress" class="btn btn-ghost hidden" type="button">Chiudi avviso</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 1: NEW SCAN -->
+      <section id="tab-scan" class="tab-panel active">
+        <div class="card">
+          <div class="card-header">
+            <h2>1. Seleziona i percorsi del file system Linux</h2>
+            <p class="muted">Aggiungi una o più directory da analizzare (anche tra dischi o cartelle condivise diverse).</p>
+          </div>
+
+          <div class="path-input-row">
+            <input id="manualPathInput" type="text" class="input" placeholder="Esempio: /srv/dev-disk-by-uuid-.../Media">
+            <button id="btnAddManualPath" class="btn btn-secondary" type="button">Aggiungi percorso</button>
+            <button id="btnOpenDirBrowser" class="btn btn-primary" type="button">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+              Sfoglia directory…
+            </button>
+          </div>
+
+          <div id="quickOmvShortcuts" class="shortcuts-row hidden">
+            <span class="muted small">Accesso rapido OMV:</span>
+            <div id="quickOmvChips" class="chip-list"></div>
+          </div>
+
+          <div id="selectedPathsList" class="selected-paths-list">
+            <div class="empty-inline">Nessun percorso selezionato. Aggiungi almeno una directory.</div>
+          </div>
+          <div id="overlapWarning" class="inline-alert warning hidden"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>2. Scegli l'algoritmo di ricerca duplicati</h2>
+            <p class="muted">Ogni algoritmo offre un diverso compromesso tra velocità di lettura e garanzia crittografica o byte-per-byte.</p>
+          </div>
+          <div id="algorithmGrid" class="algorithm-grid">
+            <div class="empty-inline">Caricamento algoritmi…</div>
+          </div>
+        </div>
+
+        <div class="card">
+          <details class="advanced-details">
+            <summary>3. Opzioni avanzate di scansione (opzionale)</summary>
+            <div class="options-grid">
+              <label class="field">
+                <span>Dimensione minima file (byte)</span>
+                <input id="optMinSize" type="number" class="input" min="0" value="1">
+                <small class="muted">1 byte esclude i file vuoti (0 B). Imposta 0 per includerli.</small>
+              </label>
+              <label class="field">
+                <span>Dimensione massima file (MB, 0 = nessun limite)</span>
+                <input id="optMaxSizeMb" type="number" class="input" min="0" value="0">
+              </label>
+              <label class="field field-full">
+                <span>Pattern di esclusione (separati da virgola)</span>
+                <input id="optExcludes" type="text" class="input" placeholder="Es: *.tmp, @eaDir, .Trash-*, aquota.*">
+              </label>
+              <label class="checkbox-field">
+                <input id="optIncludeHidden" type="checkbox">
+                <span>Includi file e directory nascosti (che iniziano con ".")</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="optIgnoreHardlinks" type="checkbox" checked>
+                <span>Ignora hardlink allo stesso inode (consigliato: non duplicano spazio su disco)</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="optSameDevice" type="checkbox">
+                <span>Resta sullo stesso filesystem/disco dei percorsi selezionati</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="optVerifyBytes" type="checkbox">
+                <span>Doppia verifica byte-per-byte dopo il match dell'hash (paranoico)</span>
+              </label>
+              <label class="checkbox-field">
+                <input id="optFollowSymlinks" type="checkbox">
+                <span>Segui i collegamenti simbolici (attenzione: può causare percorsi duplicati)</span>
+              </label>
+            </div>
+          </details>
+
+          <div class="scan-footer">
+            <span id="scanReadyHint" class="muted">Seleziona almeno una directory per iniziare.</span>
+            <button id="btnStartScan" class="btn btn-primary btn-lg" type="button" disabled>
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+              Avvia Scansione in Background
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: RESULTS -->
+      <section id="tab-results" class="tab-panel">
+        <div id="resultsEmpty" class="card empty-state">
+          <svg viewBox="0 0 24 24" width="48" height="48" fill="currentColor" opacity="0.35"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
+          <h3>Nessun risultato disponibile</h3>
+          <p class="muted">Avvia una scansione o seleziona una scansione completata dalla Cronologia.</p>
+          <button class="btn btn-primary" type="button" data-goto-tab="scan">Vai a Nuova Scansione</button>
+        </div>
+
+        <div id="resultsContainer" class="hidden">
+          <!-- Summary KPI Cards -->
+          <div class="kpi-grid">
+            <div class="kpi-card">
+              <span class="kpi-label">Gruppi duplicati</span>
+              <strong id="kpiGroups">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">File duplicati totali</span>
+              <strong id="kpiFiles">0</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Spazio recuperabile</span>
+              <strong id="kpiWasted">0 B</strong>
+            </div>
+            <div class="kpi-card">
+              <span class="kpi-label">Algoritmo usato</span>
+              <strong id="kpiAlgo" class="kpi-algo">—</strong>
+            </div>
+          </div>
+
+          <div id="algoRiskBanner" class="inline-alert warning hidden"></div>
+
+          <!-- Filter & Bulk Selection Toolbar -->
+          <div class="card toolbar-card">
+            <div class="filter-row">
+              <input id="filterSearch" type="text" class="input" placeholder="Cerca nome file o percorso…">
+              <select id="filterDirectory" class="input">
+                <option value="">Tutte le directory</option>
+              </select>
+              <select id="filterSort" class="input">
+                <option value="wasted_desc">Ordina: Spazio sprecato (desc)</option>
+                <option value="size_desc">Ordina: Dimensione file (desc)</option>
+                <option value="size_asc">Ordina: Dimensione file (asc)</option>
+                <option value="count_desc">Ordina: Numero copie (desc)</option>
+                <option value="name_asc">Ordina: Nome file (A-Z)</option>
+              </select>
+              <label class="checkbox-inline">
+                <input id="filterOnlyAtRisk" type="checkbox">
+                <span>Solo gruppi a rischio</span>
+              </label>
+            </div>
+
+            <div class="bulk-row">
+              <div class="btn-group wrap">
+                <button id="btnSelectKeepOldest" class="btn btn-secondary btn-sm" type="button" title="Seleziona tutte le copie tranne la più vecchia di ogni gruppo">
+                  Mantieni più vecchio
+                </button>
+                <button id="btnSelectKeepNewest" class="btn btn-secondary btn-sm" type="button" title="Seleziona tutte le copie tranne la più recente di ogni gruppo">
+                  Mantieni più recente
+                </button>
+                <button id="btnSelectKeepShortest" class="btn btn-secondary btn-sm" type="button" title="Seleziona tutte le copie tranne quella con percorso più corto">
+                  Mantieni percorso più corto
+                </button>
+                <button id="btnOpenDirSelectModal" class="btn btn-secondary btn-sm" type="button">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M10 4H4c-1.1 0-1.99.9-1.99 2L2 18c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V8c0-1.1-.9-2-2-2h-8l-2-2z"/></svg>
+                  Seleziona file per directory…
+                </button>
+                <button id="btnDeselectAll" class="btn btn-ghost btn-sm" type="button">Deseleziona tutto</button>
+              </div>
+              <span id="resultsCountLabel" class="muted small"></span>
+            </div>
+          </div>
+
+          <!-- Duplicate Groups List -->
+          <div id="groupsList" class="groups-list"></div>
+
+          <!-- Pagination -->
+          <div id="resultsPagination" class="pagination hidden">
+            <button id="btnPagePrev" class="btn btn-secondary btn-sm" type="button">← Precedente</button>
+            <span id="pageInfo" class="muted small"></span>
+            <button id="btnPageNext" class="btn btn-secondary btn-sm" type="button">Successiva →</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: HISTORY -->
+      <section id="tab-history" class="tab-panel">
+        <div class="card">
+          <div class="card-header row-between">
+            <div>
+              <h2>Cronologia scansioni</h2>
+              <p class="muted">Riapri i risultati di una scansione precedente o rimuovi i job vecchi.</p>
+            </div>
+            <button id="btnRefreshHistory" class="btn btn-secondary btn-sm" type="button">Aggiorna</button>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>Stato</th>
+                  <th>Algoritmo</th>
+                  <th>Percorsi</th>
+                  <th>Progresso</th>
+                  <th>Gruppi</th>
+                  <th>Spazio rec.</th>
+                  <th>Azioni</th>
+                </tr>
+              </thead>
+              <tbody id="historyTableBody">
+                <tr><td colspan="8" class="empty-inline">Nessuna scansione registrata.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Registro eliminazioni</h2>
+            <p class="muted">Audit delle operazioni di pulizia effettuate dal plugin.</p>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Data</th>
+                  <th>File eliminati</th>
+                  <th>Errori</th>
+                  <th>Spazio liberato</th>
+                  <th>Tutte le copie consentite</th>
+                </tr>
+              </thead>
+              <tbody id="deletionsTableBody">
+                <tr><td colspan="5" class="empty-inline">Nessuna eliminazione effettuata.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Sticky Bottom Selection Bar -->
+    <div id="selectionBar" class="selection-bar hidden">
+      <div class="selection-bar-info">
+        <div class="selection-metrics">
+          <span>File selezionati: <strong id="selCount">0</strong></span>
+          <span class="sep">•</span>
+          <span>Spazio che sarà liberato: <strong id="selFreed" class="highlight-bytes">0 B</strong></span>
+        </div>
+        <button id="selAllCopiesAlert" class="all-copies-pill hidden" type="button">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+          <span id="selAllCopiesAlertText"></span>
+        </button>
+      </div>
+      <div class="selection-bar-actions">
+        <button id="btnClearSelBar" class="btn btn-ghost btn-sm" type="button">Deseleziona</button>
+        <button id="btnDeleteSelected" class="btn btn-danger" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z"/></svg>
+          Elimina Selezionati
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Directory Browser -->
+  <div id="modalDirBrowser" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Sfoglia file system Linux</h3>
+        <button class="btn-icon" data-close-modal="modalDirBrowser" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="dir-browser-toolbar">
+          <button id="btnDirUp" class="btn btn-secondary btn-sm" type="button">↑ Su</button>
+          <input id="dirBrowserCurrent" type="text" class="input" placeholder="/">
+          <button id="btnDirGo" class="btn btn-secondary btn-sm" type="button">Vai</button>
+          <label class="checkbox-inline">
+            <input id="dirShowHidden" type="checkbox">
+            <span>Nascoste</span>
+          </label>
+        </div>
+        <div id="dirBrowserQuick" class="chip-list mb-sm"></div>
+        <div id="dirBrowserList" class="dir-list"></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="modalDirBrowser" type="button">Annulla</button>
+        <button id="btnDirSelectCurrent" class="btn btn-primary" type="button">Aggiungi directory corrente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Select Files by Directory -->
+  <div id="modalDirSelect" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>Seleziona file duplicati per directory</h3>
+        <button class="btn-icon" data-close-modal="modalDirSelect" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p class="muted small mb-sm">Seleziona rapidamente tutti i file duplicati contenuti in una specifica directory (esatta o incluse sottodirectory).</p>
+        <div class="table-wrap">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th>Directory</th>
+                <th>File duplicati</th>
+                <th>Spazio totale</th>
+                <th>Azioni</th>
+              </tr>
+            </thead>
+            <tbody id="dirSelectTableBody"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="modalDirSelect" type="button">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Delete Confirmation & All-Copies Alert -->
+  <div id="modalDeleteConfirm" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="delModalTitle">Conferma eliminazione</h3>
+        <button class="btn-icon" data-close-modal="modalDeleteConfirm" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="del-summary-box">
+          <div><span>File selezionati da eliminare:</span> <strong id="delModalCount">0</strong></div>
+          <div><span>Spazio totale liberato:</span> <strong id="delModalBytes" class="highlight-bytes">0 B</strong></div>
+        </div>
+
+        <div id="delHardlinkNote" class="inline-alert info hidden"></div>
+
+        <!-- Safe mode message -->
+        <div id="delSafeNotice" class="inline-alert success hidden">
+          Controllo di sicurezza superato: in ogni gruppo di duplicati rimarrà almeno una copia intatta.
+        </div>
+
+        <!-- DANGER mode when ALL copies of a file are selected -->
+        <div id="delAllCopiesWarning" class="danger-box hidden">
+          <h4>
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor"><path d="M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z"/></svg>
+            ATTENZIONE: stai eliminando TUTTE le copie identiche di uno o più file!
+          </h4>
+          <p>
+            Nei gruppi elencati qui sotto hai selezionato <strong>tutte le copie esistenti</strong>, non solo i duplicati.
+            Procedendo, questi file verranno <strong>persi definitivamente</strong>.
+          </p>
+          <div id="delAllCopiesList" class="all-copies-list"></div>
+
+          <div class="choice-box">
+            <p><strong>Scegli come procedere:</strong></p>
+            <div class="choice-buttons">
+              <button id="btnChoiceManualDeselect" class="btn btn-secondary" type="button">
+                Deseleziona una copia manualmente
+              </button>
+              <button id="btnChoiceAutoKeepOne" class="btn btn-secondary" type="button">
+                Mantieni automaticamente 1 copia per gruppo
+              </button>
+            </div>
+            <label class="checkbox-field danger-confirm-check">
+              <input id="chkAcceptDeleteAllCopies" type="checkbox">
+              <span>Accetto consapevolmente che <strong>tutte le copie identiche</strong> dei file sopra elencati vengano cancellate in modo definitivo.</span>
+            </label>
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" data-close-modal="modalDeleteConfirm" type="button">Annulla</button>
+        <button id="btnConfirmDeleteExec" class="btn btn-danger" type="button">Elimina definitivamente</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Login fallback (only if OMV session cookie absent/expired) -->
+  <div id="modalLogin" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Accesso OpenMediaVault</h3>
+      </div>
+      <form id="loginForm" class="modal-body">
+        <p class="muted small mb-sm">Effettua l'accesso con le tue credenziali amministratore di OpenMediaVault.</p>
+        <div id="loginError" class="inline-alert error hidden"></div>
+        <label class="field">
+          <span>Utente</span>
+          <input id="loginUser" type="text" class="input" autocomplete="username" value="admin" required>
+        </label>
+        <label class="field">
+          <span>Password</span>
+          <input id="loginPass" type="password" class="input" autocomplete="current-password" required>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit">Accedi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Notifications -->
+  <div id="toastStack" class="toast-stack"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>

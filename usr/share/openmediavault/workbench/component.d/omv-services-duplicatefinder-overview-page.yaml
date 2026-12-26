@@ -1,0 +1,19 @@
+version: "1.0"
+type: component
+data:
+  name: omv-services-duplicatefinder-overview-page
+  type: textPage
+  config:
+    autoReload: 5000
+    request:
+      service: DuplicateFinder
+      get:
+        method: getStatusText
+    buttonAlign: left
+    buttons:
+      - text: _("Apri Interfaccia Completa")
+        class: omv-background-color-pair-primary
+        execute:
+          type: url
+          url: "/duplicatefinder/"
+          external: true

@@ -1,0 +1,90 @@
+version: "1.0"
+type: component
+data:
+  name: omv-services-duplicatefinder-history-datatable-page
+  type: datatablePage
+  config:
+    autoReload: 10000
+    hasSearchField: true
+    stateId: 8c5e3a42-9a14-4d17-b5b9-24f79b9c01d1
+    sorters:
+      - dir: desc
+        prop: started_at
+    store:
+      proxy:
+        service: DuplicateFinder
+        get:
+          method: getHistoryList
+    columns:
+      - name: _("Data Avvio")
+        prop: started_at
+        flexGrow: 1
+        sortable: true
+        cellTemplateName: localeDateTime
+      - name: _("Stato")
+        prop: status
+        flexGrow: 1
+        sortable: true
+        cellTemplateName: chip
+        cellTemplateConfig:
+          map:
+            running:
+              value: _("In corso")
+              class: omv-background-color-pair-info
+            completed:
+              value: _("Completata")
+              class: omv-background-color-pair-success
+            cancelled:
+              value: _("Annullata")
+              class: omv-background-color-pair-warning
+            error:
+              value: _("Errore")
+              class: omv-background-color-pair-danger
+      - name: _("Algoritmo")
+        prop: algorithm_name
+        flexGrow: 1
+        sortable: true
+      - name: _("Percorsi")
+        prop: paths
+        flexGrow: 2
+      - name: _("Progresso %")
+        prop: percent
+        flexGrow: 1
+        sortable: true
+      - name: _("Gruppi")
+        prop: groups_found
+        flexGrow: 1
+        sortable: true
+      - name: _("Spazio Recuperabile")
+        prop: wasted_bytes_human
+        flexGrow: 1
+        sortable: true
+    actions:
+      - type: iconButton
+        tooltip: _("Apri Interfaccia Completa")
+        icon: mdi:open-in-new
+        execute:
+          type: url
+          url: "/duplicatefinder/"
+          external: true
+      - type: iconButton
+        tooltip: _("Elimina voce cronologia")
+        icon: delete
+        enabledConstraints:
+          minSelected: 1
+          maxSelected: 1
+          constraint:
+            - operator: ne
+              arg0:
+                prop: status
+              arg1: running
+        confirmationDialogConfig:
+          template: confirmation
+          message: _("Eliminare questa scansione e i relativi risultati salvati?")
+        execute:
+          type: request
+          request:
+            service: DuplicateFinder
+            method: clearJob
+            params:
+              job_id: "{{ _selected[0].job_id }}"

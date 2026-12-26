@@ -1,0 +1,16 @@
+openmediavault-duplicatefinder (1.0.0) stable; urgency=medium
+
+  * Initial release:
+    - Multi-algorithm duplicate file scanner engine (size+partial+SHA-256,
+      BLAKE2b, SHA-256, SHA-512, MD5, SHA-1, byte-by-byte, partial-only,
+      name+size)
+    - Detached background execution with live percentage, speed, and ETA
+    - Persistent completion notifications + optional desktop notifications
+    - OMV Workbench navigation/route/tabs integration + same-origin web UI
+      served at /duplicatefinder/
+    - Manual selection, multi-selection, smart selection, and direct
+      "Seleziona files in questa directory" action
+    - Real-time freed space display and safety guard when all copies of a
+      file are selected (client alert + server-side validation)
+
+ -- OpenMediaVault Duplicate Finder Developer <dev@example.com>  Sat, 26 Dec 2026 20:00:00 +0100

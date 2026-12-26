@@ -1,0 +1,42 @@
+#!/bin/sh
+set -e
+
+STATE_DIR="/var/lib/openmediavault-duplicatefinder"
+
+case "$1" in
+    remove)
+        if command -v dpkg-trigger >/dev/null 2>&1; then
+            dpkg-trigger update-workbench
+        fi
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl try-restart openmediavault-engined || true
+            if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+                systemctl reload nginx || true
+            fi
+        fi
+        ;;
+
+    purge)
+        rm -rf "${STATE_DIR}"
+        if command -v dpkg-trigger >/dev/null 2>&1; then
+            dpkg-trigger update-workbench
+        fi
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl try-restart openmediavault-engined || true
+            if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+                systemctl reload nginx || true
+            fi
+        fi
+        ;;
+
+    upgrade|failed-upgrade|abort-install|abort-upgrade|disappear)
+        ;;
+
+    *)
+        echo "postrm called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+exit 0

@@ -1,0 +1,232 @@
+[
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.listdirectories",
+    "params": {
+      "type": "object",
+      "properties": {
+        "path": {
+          "type": "string",
+          "required": false,
+          "default": "/"
+        },
+        "show_hidden": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.startscan",
+    "params": {
+      "type": "object",
+      "properties": {
+        "paths": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "algorithm": {
+          "type": "string",
+          "required": true,
+          "enum": [
+            "size_partial_sha256",
+            "blake2b",
+            "sha256",
+            "sha512",
+            "md5",
+            "sha1",
+            "byte_by_byte",
+            "partial_only",
+            "name_size"
+          ]
+        },
+        "options": {
+          "type": "object",
+          "required": false,
+          "properties": {
+            "include_hidden": {
+              "type": "boolean",
+              "required": false
+            },
+            "follow_symlinks": {
+              "type": "boolean",
+              "required": false
+            },
+            "ignore_hardlinks": {
+              "type": "boolean",
+              "required": false
+            },
+            "same_device_only": {
+              "type": "boolean",
+              "required": false
+            },
+            "verify_byte_by_byte": {
+              "type": "boolean",
+              "required": false
+            },
+            "min_size": {
+              "type": "integer",
+              "minimum": 0,
+              "required": false
+            },
+            "max_size": {
+              "type": "integer",
+              "minimum": 0,
+              "required": false
+            },
+            "exclude_patterns": {
+              "type": "array",
+              "required": false,
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.getstatus",
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": ["string", "null"],
+          "required": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.cancelscan",
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": ["string", "null"],
+          "required": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.getresults",
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": ["string", "null"],
+          "required": false
+        },
+        "search": {
+          "type": "string",
+          "required": false
+        },
+        "directory": {
+          "type": "string",
+          "required": false
+        },
+        "directory_recursive": {
+          "type": "boolean",
+          "required": false
+        },
+        "min_size": {
+          "type": "integer",
+          "minimum": 0,
+          "required": false
+        },
+        "sort_by": {
+          "type": "string",
+          "required": false,
+          "enum": [
+            "wasted_desc",
+            "size_desc",
+            "size_asc",
+            "count_desc",
+            "name_asc"
+          ]
+        },
+        "offset": {
+          "type": "integer",
+          "minimum": 0,
+          "required": false
+        },
+        "limit": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500,
+          "required": false
+        },
+        "include_all": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.dismissnotification",
+    "params": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": ["string", "null"],
+          "required": false
+        },
+        "all": {
+          "type": "boolean",
+          "required": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.deletefiles",
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "required": true
+        },
+        "paths": {
+          "type": "array",
+          "required": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "allow_delete_all_copies": {
+          "type": "boolean",
+          "required": false,
+          "default": false
+        }
+      }
+    }
+  },
+  {
+    "type": "rpc",
+    "id": "rpc.duplicatefinder.clearjob",
+    "params": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "required": true
+        }
+      }
+    }
+  }
+]

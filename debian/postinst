@@ -1,0 +1,45 @@
+#!/bin/sh
+set -e
+
+STATE_DIR="/var/lib/openmediavault-duplicatefinder"
+
+case "$1" in
+    configure)
+        # Create persistent state directory for background scan jobs & history
+        mkdir -p "${STATE_DIR}/jobs" "${STATE_DIR}/logs"
+        chown -R root:root "${STATE_DIR}"
+        chmod 0750 "${STATE_DIR}"
+
+        # Ensure executables have proper mode
+        if [ -f /usr/bin/omv-duplicatefinder ]; then
+            chmod 0755 /usr/bin/omv-duplicatefinder
+        fi
+        if [ -f /usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py ]; then
+            chmod 0755 /usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py
+        fi
+
+        # Trigger OMV Workbench rebuild via dpkg trigger
+        if command -v dpkg-trigger >/dev/null 2>&1; then
+            dpkg-trigger update-workbench
+        fi
+
+        # Reload OMV engine daemon to register DuplicateFinder RPC service
+        if command -v systemctl >/dev/null 2>&1; then
+            systemctl try-restart openmediavault-engined || true
+            if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then
+                systemctl reload nginx || true
+            fi
+        fi
+        ;;
+
+    abort-upgrade|abort-remove|abort-deconfigure)
+        ;;
+
+    *)
+        echo "postinst called with unknown argument '$1'" >&2
+        exit 1
+        ;;
+esac
+
+#DEBHELPER#
+exit 0

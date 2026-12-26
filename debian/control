@@ -1,0 +1,16 @@
+Source: openmediavault-duplicatefinder
+Section: utils
+Priority: optional
+Maintainer: OpenMediaVault Duplicate Finder Developer <dev@example.com>
+Build-Depends: debhelper-compat (= 13)
+Standards-Version: 4.6.2
+Rules-Requires-Root: no
+
+Package: openmediavault-duplicatefinder
+Architecture: all
+Depends: openmediavault (>= 6.0), python3 (>= 3.9), nginx, ${misc:Depends}
+Description: OpenMediaVault plugin for finding and removing duplicate files
+ Integrates into the OpenMediaVault Workbench web interface and provides a
+ multi-algorithm background duplicate file scanner with live progress percentage,
+ completion notifications, manual and per-directory selection, freed-space
+ calculation, and safety alerts when all copies of a file are selected.

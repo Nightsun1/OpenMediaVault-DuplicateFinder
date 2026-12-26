@@ -1,0 +1,28 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Debian build artifacts
+*.deb
+*.buildinfo
+*.changes
+*.dsc
+*.tar.xz
+*.tar.gz
+debian/openmediavault-duplicatefinder/
+debian/.debhelper/
+debian/files
+debian/*.debhelper.log
+debian/*.substvars
+
+# Local dev/test state
+.omv_dedup*/
+*.log
+
+# OS / Editors
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

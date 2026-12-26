@@ -1,0 +1,11 @@
+version: "1.0"
+type: component
+data:
+  name: omv-services-duplicatefinder-tabs-page
+  type: tabsPage
+  config:
+    tabs:
+      - label: _("Stato e Accesso")
+        component: omv-services-duplicatefinder-overview-page
+      - label: _("Cronologia Scansioni")
+        component: omv-services-duplicatefinder-history-datatable-page
