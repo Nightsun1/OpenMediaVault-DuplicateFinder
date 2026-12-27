@@ -127,6 +127,7 @@ def make_handler(state_dir: str, demo_locations: list):
 
 def main() -> None:
     parser = argparse.ArgumentParser()
+    parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8089)
     parser.add_argument("--state-dir", default=str(Path(tempfile.gettempdir()) / "omv_dedup_dev"))
     parser.add_argument("--demo-dir", default="")
@@ -136,8 +137,9 @@ def main() -> None:
     if args.demo_dir and Path(args.demo_dir).is_dir():
         locs.append({"type": "sharedfolder", "label": "Demo Folder", "path": args.demo_dir})
 
-    server = ThreadingHTTPServer(("127.0.0.1", args.port), make_handler(args.state_dir, locs))
-    print(f"OMV Duplicate Finder preview running at http://127.0.0.1:{args.port}/duplicatefinder/")
+    server = ThreadingHTTPServer((args.host, args.port), make_handler(args.state_dir, locs))
+    display_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
+    print(f"OMV Duplicate Finder preview running at http://{display_host}:{args.port}/duplicatefinder/")
     server.serve_forever()
 
 
