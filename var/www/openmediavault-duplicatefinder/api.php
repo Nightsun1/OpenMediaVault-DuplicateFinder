@@ -60,22 +60,23 @@ if ($service !== 'DuplicateFinder' || !in_array($method, $allowedMethods, true))
 }
 
 $adminContext = ['username' => 'admin', 'role' => OMV_ROLE_ADMINISTRATOR];
+$rpcMode = \OMV\Rpc\Rpc::MODE_REMOTE;
 
 try {
     if ($method === 'authStatus') {
-        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authStatus', ['token' => $token], $adminContext);
+        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authStatus', ['token' => $token], $adminContext, $rpcMode);
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     if ($method === 'authLogin') {
-        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogin', $params, $adminContext);
+        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogin', $params, $adminContext, $rpcMode);
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     // All other methods require a valid session token
-    $auth = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authStatus', ['token' => $token], $adminContext);
+    $auth = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authStatus', ['token' => $token], $adminContext, $rpcMode);
     if (empty($auth['authenticated'])) {
         http_response_code(401);
         echo json_encode(['response' => null, 'error' => ['code' => 401, 'message' => 'Autenticazione richiesta.']]);
@@ -84,13 +85,13 @@ try {
 
     if ($method === 'authChangePassword') {
         $params['token'] = $token;
-        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authChangePassword', $params, $adminContext);
+        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authChangePassword', $params, $adminContext, $rpcMode);
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }
 
     if ($method === 'authLogout') {
-        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogout', ['token' => $token], $adminContext);
+        $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogout', ['token' => $token], $adminContext, $rpcMode);
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -108,7 +109,7 @@ try {
         exit;
     }
 
-    $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', $method, $params, $adminContext);
+    $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', $method, $params, $adminContext, $rpcMode);
     echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
 } catch (\Throwable $e) {
     $msg = $e->getMessage();
