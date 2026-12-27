@@ -5,6 +5,8 @@ data:
   type: tabsPage
   config:
     tabs:
+      - label: _("Impostazioni")
+        component: omv-services-duplicatefinder-settings-form-page
       - label: _("Stato e Accesso")
         component: omv-services-duplicatefinder-overview-page
       - label: _("Cronologia Scansioni")

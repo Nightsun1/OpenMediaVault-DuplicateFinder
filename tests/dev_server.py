@@ -75,7 +75,9 @@ def make_handler(state_dir: str, demo_locations: list):
                 if service != "DuplicateFinder":
                     raise ValueError(f"Unsupported service: {service}")
 
-                if method == "getAlgorithms":
+                if method == "getSettings":
+                    resp = {"enable": True, "port": 8089, "sslcertificateref": ""}
+                elif method == "getAlgorithms":
                     resp = {"algorithms": engine.ALGORITHMS}
                 elif method == "getSharedFolders":
                     resp = {"locations": demo_locations}
@@ -105,6 +107,13 @@ def make_handler(state_dir: str, demo_locations: list):
                     )
                 elif method == "getHistory":
                     resp = engine.get_history(state_dir)
+                elif method == "clearAllHistory":
+                    resp = engine.clear_all_history(state_dir)
+                elif method == "exportHistory":
+                    resp = {
+                        "filename": "omv-duplicatefinder-cronologia.txt",
+                        "content": engine.export_history_text(state_dir),
+                    }
                 elif method == "getNotifications":
                     resp = engine.get_notifications(state_dir)
                 elif method == "dismissNotification":

@@ -2,9 +2,11 @@
 set -e
 
 STATE_DIR="/var/lib/openmediavault-duplicatefinder"
+PORT_CONF="/etc/nginx/conf.d/openmediavault-duplicatefinder-port.conf"
 
 case "$1" in
     remove)
+        rm -f "${PORT_CONF}"
         if command -v dpkg-trigger >/dev/null 2>&1; then
             dpkg-trigger update-workbench
         fi
@@ -17,6 +19,7 @@ case "$1" in
         ;;
 
     purge)
+        rm -f "${PORT_CONF}"
         rm -rf "${STATE_DIR}"
         if command -v dpkg-trigger >/dev/null 2>&1; then
             dpkg-trigger update-workbench

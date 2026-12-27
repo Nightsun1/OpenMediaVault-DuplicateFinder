@@ -130,6 +130,9 @@
 
       <!-- TAB 1: NEW SCAN -->
       <section id="tab-scan" class="tab-panel active">
+        <div id="serviceDisabledBanner" class="inline-alert warning hidden">
+          Il servizio <strong>Ricerca Duplicati</strong> è attualmente <strong>disabilitato</strong> nelle impostazioni di OpenMediaVault (Servizi → Ricerca Duplicati → Impostazioni).
+        </div>
         <div class="card">
           <div class="card-header">
             <h2>1. Seleziona i percorsi del file system Linux</h2>
@@ -307,9 +310,13 @@
           <div class="card-header row-between">
             <div>
               <h2>Cronologia scansioni</h2>
-              <p class="muted">Riapri i risultati di una scansione precedente o rimuovi i job vecchi.</p>
+              <p class="muted">Riapri i risultati di una scansione precedente, esporta in file di testo o rimuovi la cronologia.</p>
             </div>
-            <button id="btnRefreshHistory" class="btn btn-secondary btn-sm" type="button">Aggiorna</button>
+            <div class="btn-group wrap">
+              <button id="btnExportHistory" class="btn btn-secondary btn-sm" type="button">Esporta (.txt)</button>
+              <button id="btnClearAllHistory" class="btn btn-danger-outline btn-sm" type="button">Elimina tutta la cronologia</button>
+              <button id="btnRefreshHistory" class="btn btn-secondary btn-sm" type="button">Aggiorna</button>
+            </div>
           </div>
           <div class="table-wrap">
             <table class="data-table">

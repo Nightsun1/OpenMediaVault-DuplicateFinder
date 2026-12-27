@@ -7,6 +7,7 @@
   const BASE_TITLE = "Ricerca Duplicati — OpenMediaVault";
 
   const state = {
+    serviceEnabled: true,
     sessionId: sessionStorage.getItem("omv_df_session") || "",
     algorithms: [],
     selectedAlgorithm: "size_partial_sha256",
@@ -291,10 +292,14 @@
     }
 
     const isRunning = state.lastStatus && state.lastStatus.status === "running";
-    btnStart.disabled = !!isRunning;
-    hint.textContent = isRunning
-      ? "Scansione già in esecuzione in background."
-      : `${state.selectedPaths.length} percorsi pronti per la scansione.`;
+    btnStart.disabled = !state.serviceEnabled || !!isRunning;
+    if (!state.serviceEnabled) {
+      hint.textContent = "Servizio disabilitato nelle impostazioni di OpenMediaVault.";
+    } else if (isRunning) {
+      hint.textContent = "Scansione già in esecuzione in background.";
+    } else {
+      hint.textContent = `${state.selectedPaths.length} percorsi pronti per la scansione.`;
+    }
   }
 
   async function loadSharedFolders() {
@@ -1308,6 +1313,32 @@
 
     // History
     $("btnRefreshHistory").addEventListener("click", loadHistory);
+    $("btnExportHistory").addEventListener("click", async () => {
+      try {
+        const res = await rpcCall("DuplicateFinder", "exportHistory", {});
+        const blob = new Blob([res.content || ""], { type: "text/plain;charset=utf-8" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = res.filename || "omv-duplicatefinder-cronologia.txt";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        URL.revokeObjectURL(url);
+      } catch (err) {
+        showToast(err.message, "error", "Errore esportazione cronologia");
+      }
+    });
+    $("btnClearAllHistory").addEventListener("click", async () => {
+      if (!confirm("Eliminare tutta la cronologia delle scansioni e il registro eliminazioni?")) return;
+      try {
+        await rpcCall("DuplicateFinder", "clearAllHistory", {});
+        showToast("Cronologia eliminata.", "info");
+        loadHistory();
+      } catch (err) {
+        showToast(err.message, "error", "Errore eliminazione cronologia");
+      }
+    });
 
     // Login fallback
     $("loginForm").addEventListener("submit", async (e) => {
@@ -1331,8 +1362,20 @@
     });
   }
 
+  async function loadServiceSettings() {
+    try {
+      const cfg = await rpcCall("DuplicateFinder", "getSettings", {});
+      state.serviceEnabled = cfg && cfg.enable !== undefined ? !!cfg.enable : true;
+    } catch {
+      state.serviceEnabled = true;
+    }
+    $("serviceDisabledBanner").classList.toggle("hidden", state.serviceEnabled);
+    renderSelectedPaths();
+  }
+
   async function bootstrap() {
     try {
+      await loadServiceSettings();
       await loadAlgorithms();
       await loadSharedFolders();
       await loadResults();

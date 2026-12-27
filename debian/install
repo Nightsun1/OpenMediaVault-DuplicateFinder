@@ -5,9 +5,11 @@ usr/share/openmediavault/datamodels/rpc.duplicatefinder.json usr/share/openmedia
 usr/share/openmediavault/workbench/navigation.d/services.duplicatefinder.yaml usr/share/openmediavault/workbench/navigation.d/
 usr/share/openmediavault/workbench/route.d/services.duplicatefinder.yaml usr/share/openmediavault/workbench/route.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-tabs-page.yaml usr/share/openmediavault/workbench/component.d/
+usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-settings-form-page.yaml usr/share/openmediavault/workbench/component.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-overview-page.yaml usr/share/openmediavault/workbench/component.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-history-datatable-page.yaml usr/share/openmediavault/workbench/component.d/
 etc/nginx/openmediavault-webgui.d/openmediavault-duplicatefinder.conf etc/nginx/openmediavault-webgui.d/
 var/www/openmediavault-duplicatefinder/index.html var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/styles.css var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/app.js var/www/openmediavault-duplicatefinder/
+var/www/openmediavault-duplicatefinder/export.php var/www/openmediavault-duplicatefinder/

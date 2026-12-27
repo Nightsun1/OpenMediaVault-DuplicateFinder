@@ -1,0 +1,47 @@
+version: "1.0"
+type: component
+data:
+  name: omv-services-duplicatefinder-settings-form-page
+  type: formPage
+  config:
+    request:
+      service: DuplicateFinder
+      get:
+        method: getSettings
+      post:
+        method: setSettings
+    fields:
+      - type: checkbox
+        name: enable
+        label: _("Abilita")
+        hint: _("Abilita o disabilita il servizio Ricerca Duplicati e la porta web dedicata.")
+        value: true
+      - type: numberInput
+        name: port
+        label: _("Porta interfaccia web")
+        hint: _("Porta dedicata su cui raggiungere direttamente l'interfaccia web (es. 8089 -> http://IP-OMV:8089/). Resta comunque disponibile anche su /duplicatefinder/.")
+        value: 8089
+        validators:
+          required: true
+          min: 1
+          max: 65535
+          patternType: port
+      - type: select
+        name: sslcertificateref
+        label: _("Certificato SSL")
+        hint: _("Seleziona un certificato SSL di OpenMediaVault per abilitare HTTPS sulla porta dedicata, oppure lascia su Nessuno per usare HTTP.")
+        value: ""
+        textField: name
+        valueField: uuid
+        store:
+          proxy:
+            service: DuplicateFinder
+            get:
+              method: getSslCertificates
+    buttons:
+      - template: submit
+      - text: _("Apri Interfaccia Completa (/duplicatefinder/)")
+        execute:
+          type: url
+          url: "/duplicatefinder/"
+          external: true

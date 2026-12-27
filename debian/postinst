@@ -2,13 +2,35 @@
 set -e
 
 STATE_DIR="/var/lib/openmediavault-duplicatefinder"
+SETTINGS_FILE="${STATE_DIR}/settings.json"
+WEBGUI_CONF="/etc/nginx/openmediavault-webgui.d/openmediavault-duplicatefinder.conf"
+PORT_CONF="/etc/nginx/conf.d/openmediavault-duplicatefinder-port.conf"
+
+detect_php_sock() {
+    for s in /run/php/*openmediavault-webgui*.sock /var/run/php/*openmediavault-webgui*.sock; do
+        if [ -S "$s" ]; then
+            echo "$s"
+            return 0
+        fi
+    done
+    echo "/run/php/php-fpm-openmediavault-webgui.sock"
+}
 
 case "$1" in
     configure)
-        # Create persistent state directory for background scan jobs & history
         mkdir -p "${STATE_DIR}/jobs" "${STATE_DIR}/logs"
         chown -R root:root "${STATE_DIR}"
         chmod 0750 "${STATE_DIR}"
+
+        if [ ! -f "${SETTINGS_FILE}" ]; then
+            cat > "${SETTINGS_FILE}" <<'EOF'
+{
+  "enable": true,
+  "port": 8089,
+  "sslcertificateref": ""
+}
+EOF
+        fi
 
         # Ensure executables have proper mode
         if [ -f /usr/bin/omv-duplicatefinder ]; then
@@ -18,12 +40,68 @@ case "$1" in
             chmod 0755 /usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py
         fi
 
-        # Trigger OMV Workbench rebuild via dpkg trigger
+        # Point webgui.d export.php fastcgi_pass to actual OMV PHP-FPM socket
+        PHP_SOCK="$(detect_php_sock)"
+        if [ -f "${WEBGUI_CONF}" ]; then
+            sed -i "s|unix:/run/php/.*openmediavault-webgui.*sock;|unix:${PHP_SOCK};|g" "${WEBGUI_CONF}" || true
+        fi
+
+        # Generate initial dedicated port Nginx config if not present yet
+        if [ ! -f "${PORT_CONF}" ]; then
+            cat > "${PORT_CONF}" <<EOF
+# OpenMediaVault Duplicate Finder - Dedicated Port Server
+server {
+    listen 8089;
+    listen [::]:8089;
+    server_name _;
+
+    root /var/www/openmediavault-duplicatefinder;
+    index index.html;
+
+    add_header X-Content-Type-Options "nosniff" always;
+    add_header X-Frame-Options "SAMEORIGIN" always;
+    add_header Referrer-Policy "same-origin" always;
+
+    location = /duplicatefinder {
+        return 301 /;
+    }
+
+    location ^~ /duplicatefinder/ {
+        alias /var/www/openmediavault-duplicatefinder/;
+        index index.html;
+        try_files \$uri \$uri/ =404;
+    }
+
+    location = /export.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
+    location = /duplicatefinder/export.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
+    location = /rpc.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault/rpc.php;
+        fastcgi_read_timeout 90s;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
+    location / {
+        try_files \$uri \$uri/ /index.html;
+    }
+}
+EOF
+        fi
+
         if command -v dpkg-trigger >/dev/null 2>&1; then
             dpkg-trigger update-workbench
         fi
 
-        # Reload OMV engine daemon to register DuplicateFinder RPC service
         if command -v systemctl >/dev/null 2>&1; then
             systemctl try-restart openmediavault-engined || true
             if command -v nginx >/dev/null 2>&1 && nginx -t >/dev/null 2>&1; then

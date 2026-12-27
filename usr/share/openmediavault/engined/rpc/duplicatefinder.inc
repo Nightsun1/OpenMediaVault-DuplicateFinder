@@ -11,6 +11,8 @@
 class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
 
     private $engineCmd = '/usr/bin/omv-duplicatefinder';
+    private $stateDir = '/var/lib/openmediavault-duplicatefinder';
+    private $nginxPortConf = '/etc/nginx/conf.d/openmediavault-duplicatefinder-port.conf';
 
     /**
      * Get the RPC service name.
@@ -23,6 +25,9 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
      * Initialize and register RPC methods.
      */
     public function initialize() {
+        $this->registerMethod('getSettings');
+        $this->registerMethod('setSettings');
+        $this->registerMethod('getSslCertificates');
         $this->registerMethod('getAlgorithms');
         $this->registerMethod('listDirectories');
         $this->registerMethod('getSharedFolders');
@@ -33,6 +38,8 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('getResults');
         $this->registerMethod('getHistory');
         $this->registerMethod('getHistoryList');
+        $this->registerMethod('clearAllHistory');
+        $this->registerMethod('exportHistory');
         $this->registerMethod('getNotifications');
         $this->registerMethod('dismissNotification');
         $this->registerMethod('deleteFiles');
@@ -145,6 +152,204 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     }
 
     /**
+     * Read plugin settings from settings.json with safe defaults.
+     */
+    private function loadSettings() {
+        $defaults = [
+            'enable' => true,
+            'port' => 8089,
+            'sslcertificateref' => '',
+        ];
+        $path = $this->stateDir . '/settings.json';
+        if (!file_exists($path)) {
+            return $defaults;
+        }
+        $raw = file_get_contents($path);
+        $data = json_decode($raw, true);
+        if (!is_array($data)) {
+            return $defaults;
+        }
+        return [
+            'enable' => isset($data['enable']) ? (bool)$data['enable'] : true,
+            'port' => isset($data['port']) ? (int)$data['port'] : 8089,
+            'sslcertificateref' => isset($data['sslcertificateref']) ? (string)$data['sslcertificateref'] : '',
+        ];
+    }
+
+    /**
+     * Detect OMV's PHP-FPM Unix socket path across OMV 6/7/8.
+     */
+    private function detectPhpFpmSocket() {
+        $candidates = glob('/run/php/*openmediavault-webgui*.sock');
+        if (!empty($candidates) && is_string($candidates[0])) {
+            return $candidates[0];
+        }
+        $fallback = glob('/var/run/php/*openmediavault-webgui*.sock');
+        if (!empty($fallback) && is_string($fallback[0])) {
+            return $fallback[0];
+        }
+        return '/run/php/php-fpm-openmediavault-webgui.sock';
+    }
+
+    /**
+     * Build and apply Nginx virtual server configuration for the configured port & SSL cert.
+     */
+    private function applyNginxConfig(array $settings) {
+        $enabled = !empty($settings['enable']);
+        $port = (int)($settings['port'] ?? 8089);
+        $certRef = trim((string)($settings['sslcertificateref'] ?? ''));
+
+        $prevConf = file_exists($this->nginxPortConf) ? file_get_contents($this->nginxPortConf) : null;
+
+        if (!$enabled) {
+            $conf = "# OpenMediaVault Duplicate Finder dedicated port disabled by user.\n";
+        } else {
+            $sock = $this->detectPhpFpmSocket();
+            $sslLines = '';
+            $listenSuffix = '';
+            if ($certRef !== '') {
+                if (!preg_match('/^[a-f0-9-]+$/i', $certRef)) {
+                    throw new \OMV\Exception('Riferimento certificato SSL non valido.');
+                }
+                $crt = sprintf('/etc/ssl/certs/openmediavault-%s.crt', $certRef);
+                $key = sprintf('/etc/ssl/private/openmediavault-%s.key', $certRef);
+                if (!file_exists($crt) || !file_exists($key)) {
+                    throw new \OMV\Exception(
+                        sprintf('Certificato SSL non trovato su disco (%s).', $crt)
+                    );
+                }
+                $listenSuffix = ' ssl';
+                $sslLines = sprintf(
+                    "    ssl_certificate %s;\n    ssl_certificate_key %s;\n    ssl_protocols TLSv1.2 TLSv1.3;\n",
+                    $crt,
+                    $key
+                );
+            }
+
+            $conf = "# OpenMediaVault Duplicate Finder - Dedicated Port Server\n"
+                . "server {\n"
+                . "    listen {$port}{$listenSuffix};\n"
+                . "    listen [::]:{$port}{$listenSuffix};\n"
+                . $sslLines
+                . "    server_name _;\n\n"
+                . "    root /var/www/openmediavault-duplicatefinder;\n"
+                . "    index index.html;\n\n"
+                . "    add_header X-Content-Type-Options \"nosniff\" always;\n"
+                . "    add_header X-Frame-Options \"SAMEORIGIN\" always;\n"
+                . "    add_header Referrer-Policy \"same-origin\" always;\n\n"
+                . "    location = /duplicatefinder {\n"
+                . "        return 301 /;\n"
+                . "    }\n\n"
+                . "    location ^~ /duplicatefinder/ {\n"
+                . "        alias /var/www/openmediavault-duplicatefinder/;\n"
+                . "        index index.html;\n"
+                . "        try_files \$uri \$uri/ =404;\n"
+                . "    }\n\n"
+                . "    location = /export.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location = /duplicatefinder/export.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location = /rpc.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault/rpc.php;\n"
+                . "        fastcgi_read_timeout 90s;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location / {\n"
+                . "        try_files \$uri \$uri/ /index.html;\n"
+                . "    }\n"
+                . "}\n";
+        }
+
+        if (@file_put_contents($this->nginxPortConf, $conf) === false) {
+            throw new \OMV\Exception('Impossibile scrivere la configurazione Nginx per la porta selezionata.');
+        }
+
+        exec('nginx -t 2>&1', $out, $ret);
+        if ($ret !== 0) {
+            if ($prevConf === null) {
+                @unlink($this->nginxPortConf);
+            } else {
+                @file_put_contents($this->nginxPortConf, $prevConf);
+            }
+            throw new \OMV\Exception(
+                'Configurazione Nginx non valida (porta già in uso o certificato non valido): ' . implode(' ', $out)
+            );
+        }
+
+        exec('systemctl reload nginx 2>&1', $reloadOut, $reloadRet);
+        if ($reloadRet !== 0) {
+            throw new \OMV\Exception('Errore durante il reload di Nginx: ' . implode(' ', $reloadOut));
+        }
+    }
+
+    /**
+     * Get plugin settings (enable, port, sslcertificateref).
+     */
+    public function getSettings($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->loadSettings();
+    }
+
+    /**
+     * Update plugin settings and reconfigure Nginx port / SSL certificate.
+     */
+    public function setSettings($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $this->validateMethodParams($params, 'rpc.duplicatefinder.setsettings');
+
+        $settings = [
+            'enable' => !empty($params['enable']),
+            'port' => (int)$params['port'],
+            'sslcertificateref' => trim((string)($params['sslcertificateref'] ?? '')),
+        ];
+
+        $this->applyNginxConfig($settings);
+
+        if (!is_dir($this->stateDir)) {
+            @mkdir($this->stateDir, 0750, true);
+        }
+        $path = $this->stateDir . '/settings.json';
+        @file_put_contents($path, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
+
+        return $settings;
+    }
+
+    /**
+     * List available OMV SSL certificates (including "None / HTTP" option).
+     */
+    public function getSslCertificates($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $list = [
+            [
+                'uuid' => '',
+                'name' => 'Nessuno (HTTP - senza certificato SSL)',
+            ],
+        ];
+        try {
+            $db = \OMV\Config\Database::getInstance();
+            $certs = $db->get('conf.system.certificate.ssl');
+            foreach ($certs as $cert) {
+                $uuid = (string)$cert->get('uuid');
+                $comment = trim((string)$cert->get('comment'));
+                $list[] = [
+                    'uuid' => $uuid,
+                    'name' => $comment !== '' ? $comment : $uuid,
+                ];
+            }
+        } catch (\Throwable $e) {
+            // Safe fallback if no certificates configured
+        }
+        return $list;
+    }
+
+    /**
      * Return available duplicate detection algorithms.
      */
     public function getAlgorithms($params, $context) {
@@ -183,6 +388,12 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     public function startScan($params, $context) {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
         $this->validateMethodParams($params, 'rpc.duplicatefinder.startscan');
+        $settings = $this->loadSettings();
+        if (empty($settings['enable'])) {
+            throw new \OMV\Exception(
+                'Il servizio Ricerca Duplicati è disabilitato. Abilitalo in Servizi -> Ricerca Duplicati -> Impostazioni.'
+            );
+        }
         return $this->runEngine(['start'], $params);
     }
 
@@ -209,8 +420,18 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $st = $this->runEngine(['status']);
         $notif = $this->runEngine(['notifications']);
 
+        $settings = $this->loadSettings();
+        $enabled = !empty($settings['enable']);
+        $port = (int)($settings['port'] ?? 8089);
+        $proto = !empty($settings['sslcertificateref']) ? 'https' : 'http';
+
         $lines = [];
         $lines[] = '=== OpenMediaVault - Ricerca File Duplicati ===';
+        $lines[] = '';
+        $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');
+        $lines[] = sprintf('Porta dedicata    : %d (%s)', $port, strtoupper($proto));
+        $lines[] = 'URL diretto       : ' . ($enabled ? "{$proto}://<IP-OMV>:{$port}/" : 'Non attivo (servizio disabilitato)');
+        $lines[] = 'URL su porta OMV  : /duplicatefinder/';
         $lines[] = '';
         $state = $st['status'] ?? 'idle';
         $stateMap = [
@@ -324,6 +545,22 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
             $params['sortfield'],
             $params['sortdir']
         );
+    }
+
+    /**
+     * Remove all non-running scan history and deletion audit records.
+     */
+    public function clearAllHistory($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['clear-history']);
+    }
+
+    /**
+     * Export scan & deletion history as formatted plain text.
+     */
+    public function exportHistory($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['export-history']);
     }
 
     /**

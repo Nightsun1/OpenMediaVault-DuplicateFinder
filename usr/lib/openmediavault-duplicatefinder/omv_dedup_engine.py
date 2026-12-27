@@ -1598,6 +1598,94 @@ def get_history(state_dir: str) -> Dict[str, Any]:
     return {"jobs": jobs, "deletions": deletions}
 
 
+def clear_all_history(state_dir: str) -> Dict[str, Any]:
+    import shutil
+
+    dirs = ensure_state_dirs(state_dir)
+    hpath = dirs["base"] / "history.json"
+    jobs = read_json(hpath, []) or []
+    kept_jobs: List[Dict[str, Any]] = []
+    removed_count = 0
+
+    for item in jobs:
+        jid = item.get("job_id")
+        if not jid:
+            continue
+        st = get_status(state_dir, jid)
+        if st.get("status") == "running":
+            kept_jobs.append(item)
+            continue
+        jp = job_paths(state_dir, jid)
+        if jp["dir"].exists():
+            shutil.rmtree(jp["dir"], ignore_errors=True)
+        if jp["log"].exists():
+            try:
+                jp["log"].unlink()
+            except OSError:
+                pass
+        removed_count += 1
+
+    atomic_write_json(hpath, kept_jobs)
+    atomic_write_json(dirs["base"] / "deletions.json", [])
+    current = read_json(dirs["base"] / "current.json")
+    if current and current.get("status") != "running":
+        atomic_write_json(
+            dirs["base"] / "current.json",
+            {"job_id": None, "status": "idle", "percent": 0.0},
+        )
+    return {"ok": True, "removed_jobs": removed_count, "kept_running": len(kept_jobs)}
+
+
+def export_history_text(state_dir: str) -> str:
+    hist = get_history(state_dir)
+    jobs = hist.get("jobs", [])
+    deletions = hist.get("deletions", [])
+
+    lines = [
+        "====================================================================",
+        "  OpenMediaVault Duplicate Finder - Esportazione Cronologia",
+        f"  Generato il (UTC): {now_iso()}",
+        "====================================================================",
+        "",
+        f"--- SCANSIONI REGISTRATE ({len(jobs)}) ---",
+        "",
+    ]
+    if not jobs:
+        lines.append("(Nessuna scansione registrata)")
+    else:
+        for idx, j in enumerate(jobs, start=1):
+            lines.append(f"[{idx}] Job ID      : {j.get('job_id', '-')}")
+            lines.append(f"    Stato       : {j.get('status', '-')}")
+            lines.append(f"    Avviata     : {j.get('started_at', '-')}")
+            lines.append(f"    Completata  : {j.get('finished_at') or '-'}")
+            lines.append(f"    Durata (s)  : {j.get('duration_seconds', 0)}")
+            lines.append(f"    Algoritmo   : {j.get('algorithm_name') or j.get('algorithm', '-')}")
+            lines.append(f"    Percorsi    : {', '.join(j.get('paths') or [])}")
+            lines.append(f"    Progresso   : {j.get('percent', 0)}%")
+            lines.append(f"    File letti  : {j.get('files_scanned', 0)}")
+            lines.append(f"    Gruppi dup. : {j.get('groups_found', 0)}")
+            lines.append(f"    File dup.   : {j.get('duplicate_files_found', 0)}")
+            lines.append(f"    Spazio rec. : {j.get('wasted_bytes_human', '0 B')}")
+            lines.append("")
+
+    lines.append(f"--- REGISTRO ELIMINAZIONI ({len(deletions)}) ---\n")
+    if not deletions:
+        lines.append("(Nessuna eliminazione effettuata)")
+    else:
+        for idx, d in enumerate(deletions, start=1):
+            lines.append(f"[{idx}] Data        : {d.get('deleted_at', '-')}")
+            lines.append(f"    Job ID      : {d.get('job_id', '-')}")
+            lines.append(f"    Eliminati   : {d.get('deleted_count', 0)}")
+            lines.append(f"    Errori      : {d.get('failed_count', 0)}")
+            lines.append(f"    Spazio lib. : {d.get('freed_bytes_human', '0 B')}")
+            lines.append(
+                f"    Tutte copie : {'Sì' if d.get('all_copies_allowed') and d.get('all_copies_groups_count', 0) > 0 else 'No'}"
+            )
+            lines.append("")
+
+    return "\n".join(lines)
+
+
 def get_notifications(state_dir: str) -> Dict[str, Any]:
     dirs = ensure_state_dirs(state_dir)
     items = read_json(dirs["base"] / "notifications.json", []) or []
@@ -1674,6 +1762,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_results.add_argument("--job-id", default=None)
 
     sub.add_parser("history")
+    sub.add_parser("clear-history")
+    sub.add_parser("export-history")
     sub.add_parser("notifications")
 
     p_dismiss = sub.add_parser("dismiss-notification")
@@ -1715,6 +1805,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             )
         elif args.cmd == "history":
             out = get_history(args.state_dir)
+        elif args.cmd == "clear-history":
+            out = clear_all_history(args.state_dir)
+        elif args.cmd == "export-history":
+            out = {"filename": "omv-duplicatefinder-cronologia.txt", "content": export_history_text(args.state_dir)}
         elif args.cmd == "notifications":
             out = get_notifications(args.state_dir)
         elif args.cmd == "dismiss-notification":

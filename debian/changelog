@@ -1,3 +1,11 @@
+openmediavault-duplicatefinder (1.1.0) stable; urgency=medium
+
+  * Added OMV Workbench Settings tab (enable/disable service, custom web port,
+    SSL certificate selector with automatic Nginx reconfiguration)
+  * Added Clear All History and Export History (.txt) actions to OMV Workbench
+    History datatable and to the web UI
+  * Improved Nginx configuration precedence (^~) and PHP-FPM socket detection
+
 openmediavault-duplicatefinder (1.0.0) stable; urgency=medium
 
   * Initial release:

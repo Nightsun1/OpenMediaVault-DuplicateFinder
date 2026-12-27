@@ -201,6 +201,19 @@ class DuplicateEngineTests(unittest.TestCase):
         hist2 = engine.get_history(self.state_dir)
         self.assertEqual(len(hist2["jobs"]), 0)
 
+    def test_export_and_clear_all_history(self) -> None:
+        st = self._run_sync("sha256", {"min_size": 1})
+        txt = engine.export_history_text(self.state_dir)
+        self.assertIn(st["job_id"], txt)
+        self.assertIn("SCANSIONI REGISTRATE (1)", txt)
+
+        res = engine.clear_all_history(self.state_dir)
+        self.assertTrue(res["ok"])
+        self.assertEqual(res["removed_jobs"], 1)
+        hist = engine.get_history(self.state_dir)
+        self.assertEqual(len(hist["jobs"]), 0)
+        self.assertEqual(len(hist["deletions"]), 0)
+
     def test_list_directories(self) -> None:
         out = engine.list_directories(str(self.tmp))
         names = [d["name"] for d in out["directories"]]
