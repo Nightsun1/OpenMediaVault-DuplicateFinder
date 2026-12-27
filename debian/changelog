@@ -1,3 +1,8 @@
+openmediavault-duplicatefinder (1.2.2) stable; urgency=medium
+
+  * Fixed YAML ScannerError in settings form hint (removed unquoted colon-space
+    inside `_("...")` gettext wrapper)
+
 openmediavault-duplicatefinder (1.2.1) stable; urgency=medium
 
   * Fixed OMV 8 navigation.d schema validation: added required `data.url`
