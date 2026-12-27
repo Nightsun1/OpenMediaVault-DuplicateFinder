@@ -2,30 +2,10 @@ version: "1.0"
 type: component
 data:
   name: omv-services-duplicatefinder-overview-page
-  type: formPage
+  type: textPage
   config:
+    autoReload: 5000
     request:
       service: DuplicateFinder
       get:
-        method: getStatusForm
-    fields:
-      - type: textInput
-        name: webui_url
-        label: _("Indirizzo diretto Web UI")
-        readOnly: true
-        submitValue: false
-        value: ""
-      - type: textarea
-        name: status_summary
-        label: _("Stato servizio e note accesso")
-        readOnly: true
-        submitValue: false
-        rows: 16
-        monospace: true
-        value: ""
-    buttons:
-      - text: _("Apri Interfaccia Completa")
-        class: omv-background-color-pair-primary
-        execute:
-          type: url
-          url: "{{ webui_url }}"
+        method: getStatusText

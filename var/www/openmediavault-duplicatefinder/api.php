@@ -4,6 +4,9 @@
  * Enforces DuplicateFinder user/password authentication & first-login
  * forced password change, then delegates authorized calls to omv-engined.
  */
+require_once("openmediavault/env.inc");
+require_once("openmediavault/globals.inc");
+require_once("openmediavault/functions.inc");
 require_once("openmediavault/autoloader.inc");
 
 header('Content-Type: application/json; charset=utf-8');

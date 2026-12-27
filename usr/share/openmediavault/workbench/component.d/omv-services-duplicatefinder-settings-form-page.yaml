@@ -53,15 +53,5 @@ data:
         autocomplete: new-password
         validators:
           minLength: 8
-      - type: textInput
-        name: webui_url
-        label: _("Indirizzo diretto Web UI")
-        readOnly: true
-        submitValue: false
-        value: ""
     buttons:
       - template: submit
-      - text: _("Apri Interfaccia Completa")
-        execute:
-          type: url
-          url: "{{ webui_url }}"

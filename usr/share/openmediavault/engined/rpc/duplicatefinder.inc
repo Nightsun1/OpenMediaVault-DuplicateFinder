@@ -493,14 +493,16 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $enabled = !empty($settings['enable']);
         $port = (int)($settings['port'] ?? 8089);
         $proto = !empty($settings['sslcertificateref']) ? 'https' : 'http';
+        $directUrl = $this->buildWebUiUrl($settings);
+        $hostOnly = parse_url($directUrl, PHP_URL_HOST) ?: 'IP-OMV';
 
         $lines = [];
         $lines[] = '=== OpenMediaVault - Ricerca File Duplicati ===';
         $lines[] = '';
         $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');
         $lines[] = sprintf('Porta dedicata    : %d (%s)', $port, strtoupper($proto));
-        $lines[] = 'URL diretto       : ' . ($enabled ? "{$proto}://<IP-OMV>:{$port}/" : 'Non attivo (servizio disabilitato)');
-        $lines[] = 'URL su porta OMV  : /duplicatefinder/';
+        $lines[] = 'URL diretto       : ' . ($enabled ? $directUrl : 'Non attivo (servizio disabilitato)');
+        $lines[] = sprintf('URL su porta OMV  : http://%s/duplicatefinder/', $hostOnly);
         $lines[] = '';
         $lines[] = '--- Accesso Web UI Ricerca Duplicati ---';
         $lines[] = 'Utente predefinito       : admin';

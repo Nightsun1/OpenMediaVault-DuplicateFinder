@@ -3,6 +3,9 @@
  * Export scan & deletion history as a downloadable UTF-8 text file.
  * Runs behind OMV PHP-FPM and verifies an active OMV authenticated session.
  */
+require_once("openmediavault/env.inc");
+require_once("openmediavault/globals.inc");
+require_once("openmediavault/functions.inc");
 require_once("openmediavault/autoloader.inc");
 
 $session = &\OMV\Session::getInstance();
