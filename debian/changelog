@@ -1,3 +1,8 @@
+openmediavault-duplicatefinder (1.2.1) stable; urgency=medium
+
+  * Fixed OMV 8 navigation.d schema validation: added required `data.url`
+    attribute to parent navigation item `services.duplicatefinder.yaml`
+
 openmediavault-duplicatefinder (1.2.0) stable; urgency=medium
 
   * Replaced Workbench tabsPage with direct sidebar sub-pages (Impostazioni,
