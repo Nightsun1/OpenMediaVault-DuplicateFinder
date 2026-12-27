@@ -1,3 +1,9 @@
+openmediavault-duplicatefinder (1.1.1) stable; urgency=medium
+
+  * Fixed OMV Workbench YAML schema: removed unsupported `external: true`
+    property from `execute` URL actions so Settings, Overview, and History
+    components compile cleanly in `omv-mkworkbench`
+
 openmediavault-duplicatefinder (1.1.0) stable; urgency=medium
 
   * Added OMV Workbench Settings tab (enable/disable service, custom web port,

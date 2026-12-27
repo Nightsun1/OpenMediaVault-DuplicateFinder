@@ -40,8 +40,7 @@ data:
               method: getSslCertificates
     buttons:
       - template: submit
-      - text: _("Apri Interfaccia Completa (/duplicatefinder/)")
+      - text: _("Apri Interfaccia Completa")
         execute:
           type: url
           url: "/duplicatefinder/"
-          external: true

@@ -16,4 +16,3 @@ data:
         execute:
           type: url
           url: "/duplicatefinder/"
-          external: true
