@@ -28,6 +28,11 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('getSettings');
         $this->registerMethod('setSettings');
         $this->registerMethod('getSslCertificates');
+        $this->registerMethod('authStatus');
+        $this->registerMethod('authLogin');
+        $this->registerMethod('authChangePassword');
+        $this->registerMethod('authLogout');
+        $this->registerMethod('authResetDefault');
         $this->registerMethod('getAlgorithms');
         $this->registerMethod('listDirectories');
         $this->registerMethod('getSharedFolders');
@@ -245,6 +250,18 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
                 . "        index index.html;\n"
                 . "        try_files \$uri \$uri/ =404;\n"
                 . "    }\n\n"
+                . "    location = /api.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/api.php;\n"
+                . "        fastcgi_read_timeout 90s;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location = /duplicatefinder/api.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/api.php;\n"
+                . "        fastcgi_read_timeout 90s;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
                 . "    location = /export.php {\n"
                 . "        include fastcgi_params;\n"
                 . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;\n"
@@ -433,6 +450,11 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $lines[] = 'URL diretto       : ' . ($enabled ? "{$proto}://<IP-OMV>:{$port}/" : 'Non attivo (servizio disabilitato)');
         $lines[] = 'URL su porta OMV  : /duplicatefinder/';
         $lines[] = '';
+        $lines[] = '--- Accesso Web UI Ricerca Duplicati ---';
+        $lines[] = 'Utente predefinito       : admin';
+        $lines[] = 'Password predefinita     : openmediavault';
+        $lines[] = 'Nota sicurezza           : Al primo accesso verra forzato il cambio password.';
+        $lines[] = '';
         $state = $st['status'] ?? 'idle';
         $stateMap = [
             'idle' => 'In attesa (nessuna scansione avviata)',
@@ -595,6 +617,54 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
         $this->validateMethodParams($params, 'rpc.duplicatefinder.deletefiles');
         return $this->runEngine(['delete'], $params);
+    }
+
+    /**
+     * Web UI Auth: check session token status.
+     */
+    public function authStatus($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['auth-status'], ['token' => (string)($params['token'] ?? '')]);
+    }
+
+    /**
+     * Web UI Auth: login with username & password.
+     */
+    public function authLogin($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['auth-login'], [
+            'username' => (string)($params['username'] ?? ''),
+            'password' => (string)($params['password'] ?? ''),
+        ]);
+    }
+
+    /**
+     * Web UI Auth: change password (required on first login).
+     */
+    public function authChangePassword($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['auth-change-password'], [
+            'token' => (string)($params['token'] ?? ''),
+            'current_password' => (string)($params['current_password'] ?? ''),
+            'new_password' => (string)($params['new_password'] ?? ''),
+            'new_username' => (string)($params['new_username'] ?? ''),
+        ]);
+    }
+
+    /**
+     * Web UI Auth: logout current session token.
+     */
+    public function authLogout($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['auth-logout'], ['token' => (string)($params['token'] ?? '')]);
+    }
+
+    /**
+     * Web UI Auth: reset credentials back to admin / openmediavault.
+     */
+    public function authResetDefault($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['auth-reset']);
     }
 
     /**

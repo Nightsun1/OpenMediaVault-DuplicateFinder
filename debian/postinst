@@ -32,6 +32,11 @@ case "$1" in
 EOF
         fi
 
+        # Initialize default Web UI auth (admin / openmediavault, forced first-login change)
+        if [ -x /usr/bin/omv-duplicatefinder ]; then
+            printf '{"token":""}' | /usr/bin/omv-duplicatefinder auth-status >/dev/null 2>&1 || true
+        fi
+
         # Ensure executables have proper mode
         if [ -f /usr/bin/omv-duplicatefinder ]; then
             chmod 0755 /usr/bin/omv-duplicatefinder
@@ -70,6 +75,20 @@ server {
         alias /var/www/openmediavault-duplicatefinder/;
         index index.html;
         try_files \$uri \$uri/ =404;
+    }
+
+    location = /api.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/api.php;
+        fastcgi_read_timeout 90s;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
+    location = /duplicatefinder/api.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/api.php;
+        fastcgi_read_timeout 90s;
+        fastcgi_pass unix:${PHP_SOCK};
     }
 
     location = /export.php {

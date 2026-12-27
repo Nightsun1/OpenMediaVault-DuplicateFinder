@@ -6,9 +6,15 @@
   const POLL_IDLE_MS = 6000;
   const BASE_TITLE = "Ricerca Duplicati — OpenMediaVault";
 
+  const API_ENDPOINT = window.location.pathname.startsWith("/duplicatefinder")
+    ? "/duplicatefinder/api.php"
+    : "/api.php";
+
   const state = {
     serviceEnabled: true,
-    sessionId: sessionStorage.getItem("omv_df_session") || "",
+    dfToken: localStorage.getItem("omv_df_token") || "",
+    mustChangePassword: false,
+    authenticatedUser: null,
     algorithms: [],
     selectedAlgorithm: "size_partial_sha256",
     selectedPaths: [],
@@ -119,13 +125,13 @@
     }
   }
 
-  // ---------- OMV JSON-RPC Client ----------
+  // ---------- DuplicateFinder API Client ----------
   async function rpcCall(service, method, params = null) {
     const headers = { "Content-Type": "application/json" };
-    if (state.sessionId) {
-      headers["X-OPENMEDIAVAULT-SESSIONID"] = state.sessionId;
+    if (state.dfToken) {
+      headers["X-DF-TOKEN"] = state.dfToken;
     }
-    const res = await fetch("/rpc.php", {
+    const res = await fetch(API_ENDPOINT, {
       method: "POST",
       credentials: "same-origin",
       headers,
@@ -139,15 +145,42 @@
       throw new Error(`Risposta non valida dal server (HTTP ${res.status})`);
     }
 
-    if (res.status === 401 || (json && json.error && json.error.code === 5001)) {
-      openModal("modalLogin");
-      throw new Error("Sessione scaduta. Effettua il login.");
+    if (res.status === 401 || (json && json.error && json.error.code === 401)) {
+      if (method !== "authLogin" && method !== "authStatus") {
+        state.dfToken = "";
+        localStorage.removeItem("omv_df_token");
+        updateAuthHeaderButtons(false);
+        openModal("modalLogin");
+      }
+      throw new Error((json && json.error && json.error.message) || "Autenticazione richiesta.");
+    }
+    if (res.status === 403 && json && json.error && json.error.code === 4031) {
+      openChangePasswordModal(true);
+      throw new Error(json.error.message);
     }
     if (!res.ok || (json && json.error)) {
-      const msg = (json && json.error && json.error.message) || `Errore RPC (HTTP ${res.status})`;
+      const msg = (json && json.error && json.error.message) || `Errore API (HTTP ${res.status})`;
       throw new Error(msg);
     }
     return json.response;
+  }
+
+  function updateAuthHeaderButtons(isAuth) {
+    $("btnChangePassHeader").classList.toggle("hidden", !isAuth);
+    $("btnLogout").classList.toggle("hidden", !isAuth);
+  }
+
+  function openChangePasswordModal(forced) {
+    state.mustChangePassword = !!forced;
+    $("cpModalTitle").textContent = forced ? "Cambio Password Obbligatorio" : "Cambia Password";
+    $("cpForcedNotice").classList.toggle("hidden", !forced);
+    $("btnCloseChangePass").classList.toggle("hidden", !!forced);
+    $("btnCancelChangePass").classList.toggle("hidden", !!forced);
+    $("cpError").classList.add("hidden");
+    $("cpCurrentPass").value = "";
+    $("cpNewPass").value = "";
+    $("cpConfirmPass").value = "";
+    openModal("modalChangePassword");
   }
 
   // ---------- Theme ----------
@@ -1340,24 +1373,73 @@
       }
     });
 
-    // Login fallback
+    // Auth header buttons & modals
+    $("btnChangePassHeader").addEventListener("click", () => openChangePasswordModal(false));
+    $("btnLogout").addEventListener("click", async () => {
+      try {
+        await rpcCall("DuplicateFinder", "authLogout", {});
+      } catch {
+        // ignore
+      }
+      state.dfToken = "";
+      localStorage.removeItem("omv_df_token");
+      if (state.pollTimer) clearTimeout(state.pollTimer);
+      updateAuthHeaderButtons(false);
+      openModal("modalLogin");
+    });
+
     $("loginForm").addEventListener("submit", async (e) => {
       e.preventDefault();
       $("loginError").classList.add("hidden");
       try {
-        const res = await rpcCall("Session", "login", {
+        const res = await rpcCall("DuplicateFinder", "authLogin", {
           username: $("loginUser").value,
           password: $("loginPass").value,
         });
-        if (res && res.sessionid) {
-          state.sessionId = res.sessionid;
-          sessionStorage.setItem("omv_df_session", res.sessionid);
+        if (res && res.token) {
+          state.dfToken = res.token;
+          localStorage.setItem("omv_df_token", res.token);
+          state.authenticatedUser = res.username || "admin";
+          updateAuthHeaderButtons(true);
+          closeModal("modalLogin");
+          if (res.must_change_password) {
+            openChangePasswordModal(true);
+          } else {
+            bootstrap();
+          }
         }
-        closeModal("modalLogin");
-        bootstrap();
       } catch (err) {
         $("loginError").textContent = err.message;
         $("loginError").classList.remove("hidden");
+      }
+    });
+
+    $("changePasswordForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      $("cpError").classList.add("hidden");
+      const curPw = $("cpCurrentPass").value;
+      const newPw = $("cpNewPass").value;
+      const confPw = $("cpConfirmPass").value;
+      if (newPw !== confPw) {
+        $("cpError").textContent = "Le due nuove password non coincidono.";
+        $("cpError").classList.remove("hidden");
+        return;
+      }
+      try {
+        await rpcCall("DuplicateFinder", "authChangePassword", {
+          current_password: curPw,
+          new_password: newPw,
+        });
+        const wasForced = state.mustChangePassword;
+        state.mustChangePassword = false;
+        closeModal("modalChangePassword");
+        showToast("Password aggiornata con successo.", "success");
+        if (wasForced) {
+          bootstrap();
+        }
+      } catch (err) {
+        $("cpError").textContent = err.message;
+        $("cpError").classList.remove("hidden");
       }
     });
   }
@@ -1375,6 +1457,19 @@
 
   async function bootstrap() {
     try {
+      const auth = await rpcCall("DuplicateFinder", "authStatus", {});
+      if (!auth || !auth.authenticated) {
+        updateAuthHeaderButtons(false);
+        openModal("modalLogin");
+        return;
+      }
+      state.authenticatedUser = auth.username || "admin";
+      updateAuthHeaderButtons(true);
+      if (auth.must_change_password) {
+        openChangePasswordModal(true);
+        return;
+      }
+
       await loadServiceSettings();
       await loadAlgorithms();
       await loadSharedFolders();
@@ -1382,7 +1477,7 @@
       await loadNotifications(false);
       await pollStatusAndNotifications();
     } catch {
-      // Login modal may have opened
+      // Login or forced password change modal already shown
     }
   }
 

@@ -214,6 +214,45 @@ class DuplicateEngineTests(unittest.TestCase):
         self.assertEqual(len(hist["jobs"]), 0)
         self.assertEqual(len(hist["deletions"]), 0)
 
+    def test_auth_default_login_and_forced_password_change(self) -> None:
+        st0 = engine.auth_status(self.state_dir, "")
+        self.assertFalse(st0["authenticated"])
+
+        with self.assertRaises(PermissionError):
+            engine.auth_login(self.state_dir, {"username": "admin", "password": "wrong"})
+
+        login_res = engine.auth_login(self.state_dir, {"username": "admin", "password": "openmediavault"})
+        self.assertTrue(login_res["authenticated"])
+        self.assertTrue(login_res["must_change_password"])
+        tok = login_res["token"]
+
+        # Reject reusing default password or short password
+        with self.assertRaises(ValueError):
+            engine.auth_change_password(
+                self.state_dir,
+                {"token": tok, "current_password": "openmediavault", "new_password": "openmediavault"},
+            )
+        with self.assertRaises(ValueError):
+            engine.auth_change_password(
+                self.state_dir,
+                {"token": tok, "current_password": "openmediavault", "new_password": "short"},
+            )
+
+        ch = engine.auth_change_password(
+            self.state_dir,
+            {"token": tok, "current_password": "openmediavault", "new_password": "MySecureNasPass123!"},
+        )
+        self.assertTrue(ch["ok"])
+        self.assertFalse(ch["must_change_password"])
+
+        st1 = engine.auth_status(self.state_dir, tok)
+        self.assertTrue(st1["authenticated"])
+        self.assertFalse(st1["must_change_password"])
+
+        engine.auth_logout(self.state_dir, tok)
+        st2 = engine.auth_status(self.state_dir, tok)
+        self.assertFalse(st2["authenticated"])
+
     def test_list_directories(self) -> None:
         out = engine.list_directories(str(self.tmp))
         names = [d["name"] for d in out["directories"]]

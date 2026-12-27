@@ -5,4 +5,3 @@ data:
   text: _("Ricerca Duplicati")
   position: 65
   icon: "mdi:file-multiple"
-  url: "/services/duplicatefinder"

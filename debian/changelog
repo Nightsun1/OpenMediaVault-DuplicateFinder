@@ -1,3 +1,12 @@
+openmediavault-duplicatefinder (1.2.0) stable; urgency=medium
+
+  * Replaced Workbench tabsPage with direct sidebar sub-pages (Impostazioni,
+    Stato e Accesso, Cronologia Scansioni) so all settings, status, and
+    history render reliably in OMV 6/7/8
+  * Implemented dedicated Web UI authentication (default: admin / openmediavault)
+    with mandatory password change on first login and api.php RPC bridge
+  * Added default credentials & first-login note inside OMV Servizi -> Ricerca Duplicati
+
 openmediavault-duplicatefinder (1.1.1) stable; urgency=medium
 
   * Fixed OMV Workbench YAML schema: removed unsupported `external: true`

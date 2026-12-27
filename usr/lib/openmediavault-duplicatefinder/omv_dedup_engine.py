@@ -10,11 +10,14 @@ filesystem browsing, and server-validated safe file deletion.
 from __future__ import annotations
 
 import argparse
+import base64
 import errno
 import fnmatch
 import hashlib
+import hmac
 import json
 import os
+import secrets
 import signal
 import stat
 import subprocess
@@ -637,7 +640,6 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
         status["updated_at"] = now_iso()
         status["wasted_bytes_human"] = format_bytes(int(status["wasted_bytes"]))
         status["percent"] = round(max(0.0, min(100.0, float(status["percent"]))), 2)
-        atomic_write_json(jp["status"], status)
         atomic_write_json(jp["current"], {
             "job_id": job_id,
             "status": status["status"],
@@ -647,6 +649,7 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
             "updated_at": status["updated_at"],
             "pid": status["pid"],
         })
+        atomic_write_json(jp["status"], status)
 
     def build_history_summary() -> Dict[str, Any]:
         return {
@@ -1728,6 +1731,170 @@ def clear_job(state_dir: str, job_id: str) -> Dict[str, Any]:
     return {"ok": True, "job_id": job_id}
 
 
+# ---------------------------------------------------------------------------
+# Web UI Authentication (default: admin / openmediavault, forced first change)
+# ---------------------------------------------------------------------------
+
+AUTH_SESSION_TTL_SEC = 24 * 3600
+PBKDF2_ITERS = 200_000
+
+
+def _hash_password(password: str, salt: Optional[bytes] = None) -> str:
+    if salt is None:
+        salt = secrets.token_bytes(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, PBKDF2_ITERS)
+    return "pbkdf2_sha256$%d$%s$%s" % (
+        PBKDF2_ITERS,
+        base64.b64encode(salt).decode("ascii"),
+        base64.b64encode(dk).decode("ascii"),
+    )
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    try:
+        scheme, iters_s, salt_b64, dk_b64 = stored.split("$", 3)
+        if scheme != "pbkdf2_sha256":
+            return False
+        iters = int(iters_s)
+        salt = base64.b64decode(salt_b64.encode("ascii"))
+        expected = base64.b64decode(dk_b64.encode("ascii"))
+        actual = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), salt, iters)
+        return hmac.compare_digest(actual, expected)
+    except Exception:
+        return False
+
+
+def _load_auth(state_dir: str) -> Dict[str, Any]:
+    dirs = ensure_state_dirs(state_dir)
+    apath = dirs["base"] / "auth.json"
+    data = read_json(apath)
+    if not isinstance(data, dict) or not data.get("password_hash"):
+        data = {
+            "username": "admin",
+            "password_hash": _hash_password("openmediavault"),
+            "must_change_password": True,
+            "sessions": {},
+            "updated_at": now_iso(),
+        }
+        atomic_write_json(apath, data)
+    return data
+
+
+def _save_auth(state_dir: str, data: Dict[str, Any]) -> None:
+    dirs = ensure_state_dirs(state_dir)
+    apath = dirs["base"] / "auth.json"
+    # Prune expired sessions
+    now_ts = time.time()
+    sessions = {
+        tok: info
+        for tok, info in (data.get("sessions") or {}).items()
+        if isinstance(info, dict) and float(info.get("expires_at", 0)) > now_ts
+    }
+    data["sessions"] = sessions
+    atomic_write_json(apath, data)
+
+
+def _is_valid_token(data: Dict[str, Any], token: str) -> bool:
+    if not token:
+        return False
+    sess = (data.get("sessions") or {}).get(token)
+    if not isinstance(sess, dict):
+        return False
+    return float(sess.get("expires_at", 0)) > time.time()
+
+
+def auth_status(state_dir: str, token: str = "") -> Dict[str, Any]:
+    data = _load_auth(state_dir)
+    valid = _is_valid_token(data, token)
+    return {
+        "authenticated": valid,
+        "username": data.get("username", "admin") if valid else None,
+        "must_change_password": bool(data.get("must_change_password", True)) if valid else False,
+    }
+
+
+def auth_login(state_dir: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    username = str(payload.get("username", "")).strip()
+    password = str(payload.get("password", ""))
+    data = _load_auth(state_dir)
+
+    expected_user = str(data.get("username", "admin"))
+    if not hmac.compare_digest(username, expected_user) or not _verify_password(
+        password, str(data.get("password_hash", ""))
+    ):
+        raise PermissionError("Credenziali non valide.")
+
+    token = secrets.token_urlsafe(32)
+    sessions = dict(data.get("sessions") or {})
+    sessions[token] = {
+        "username": expected_user,
+        "created_at": time.time(),
+        "expires_at": time.time() + AUTH_SESSION_TTL_SEC,
+    }
+    data["sessions"] = sessions
+    _save_auth(state_dir, data)
+    return {
+        "authenticated": True,
+        "token": token,
+        "username": expected_user,
+        "must_change_password": bool(data.get("must_change_password", True)),
+    }
+
+
+def auth_change_password(state_dir: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    token = str(payload.get("token", "")).strip()
+    current_pw = str(payload.get("current_password", ""))
+    new_pw = str(payload.get("new_password", ""))
+    new_user = str(payload.get("new_username", "")).strip()
+
+    data = _load_auth(state_dir)
+    if not _is_valid_token(data, token):
+        raise PermissionError("Sessione non valida o scaduta.")
+    if not _verify_password(current_pw, str(data.get("password_hash", ""))):
+        raise ValueError("La password attuale non è corretta.")
+    if len(new_pw) < 8:
+        raise ValueError("La nuova password deve contenere almeno 8 caratteri.")
+    if new_pw == "openmediavault":
+        raise ValueError("Non puoi riutilizzare la password predefinita 'openmediavault'.")
+
+    if new_user:
+        if len(new_user) < 3 or any(c.isspace() for c in new_user):
+            raise ValueError("Il nome utente deve avere almeno 3 caratteri senza spazi.")
+        data["username"] = new_user
+
+    data["password_hash"] = _hash_password(new_pw)
+    data["must_change_password"] = False
+    data["updated_at"] = now_iso()
+    _save_auth(state_dir, data)
+    return {
+        "ok": True,
+        "username": data["username"],
+        "must_change_password": False,
+    }
+
+
+def auth_logout(state_dir: str, token: str = "") -> Dict[str, Any]:
+    data = _load_auth(state_dir)
+    if token and token in (data.get("sessions") or {}):
+        del data["sessions"][token]
+        _save_auth(state_dir, data)
+    return {"ok": True}
+
+
+def auth_reset_default(state_dir: str) -> Dict[str, Any]:
+    dirs = ensure_state_dirs(state_dir)
+    apath = dirs["base"] / "auth.json"
+    data = {
+        "username": "admin",
+        "password_hash": _hash_password("openmediavault"),
+        "must_change_password": True,
+        "sessions": {},
+        "updated_at": now_iso(),
+    }
+    atomic_write_json(apath, data)
+    return {"ok": True, "username": "admin", "must_change_password": True}
+
+
 def read_stdin_json() -> Dict[str, Any]:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -1775,6 +1942,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_clear = sub.add_parser("clear-job")
     p_clear.add_argument("--job-id", required=True)
 
+    sub.add_parser("auth-status")
+    sub.add_parser("auth-login")
+    sub.add_parser("auth-change-password")
+    sub.add_parser("auth-logout")
+    sub.add_parser("auth-reset")
+
     args = parser.parse_args(argv)
     try:
         if args.cmd == "algorithms":
@@ -1817,6 +1990,18 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             out = delete_files(args.state_dir, read_stdin_json())
         elif args.cmd == "clear-job":
             out = clear_job(args.state_dir, args.job_id)
+        elif args.cmd == "auth-status":
+            p = read_stdin_json()
+            out = auth_status(args.state_dir, str(p.get("token", "")))
+        elif args.cmd == "auth-login":
+            out = auth_login(args.state_dir, read_stdin_json())
+        elif args.cmd == "auth-change-password":
+            out = auth_change_password(args.state_dir, read_stdin_json())
+        elif args.cmd == "auth-logout":
+            p = read_stdin_json()
+            out = auth_logout(args.state_dir, str(p.get("token", "")))
+        elif args.cmd == "auth-reset":
+            out = auth_reset_default(args.state_dir)
         else:
             raise ValueError(f"Comando sconosciuto: {args.cmd}")
 

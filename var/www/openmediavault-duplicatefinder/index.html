@@ -49,6 +49,12 @@
             </div>
           </div>
         </div>
+        <button id="btnChangePassHeader" class="btn-icon hidden" type="button" title="Cambia password">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12.65 10A5.99 5.99 0 0 0 7 6c-3.31 0-6 2.69-6 6s2.69 6 6 6a5.99 5.99 0 0 0 5.65-4H17v4h4v-4h2v-4H12.65zM7 14c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2z"/></svg>
+        </button>
+        <button id="btnLogout" class="btn-icon hidden" type="button" title="Esci">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+        </button>
         <button id="btnThemeToggle" class="btn-icon" type="button" title="Cambia tema chiaro/scuro">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
         </button>
@@ -499,14 +505,16 @@
     </div>
   </div>
 
-  <!-- MODAL: Login fallback (only if OMV session cookie absent/expired) -->
+  <!-- MODAL: Login -->
   <div id="modalLogin" class="modal-backdrop hidden" role="dialog" aria-modal="true">
     <div class="modal modal-sm">
       <div class="modal-header">
-        <h3>Accesso OpenMediaVault</h3>
+        <h3>Accesso Ricerca Duplicati</h3>
       </div>
       <form id="loginForm" class="modal-body">
-        <p class="muted small mb-sm">Effettua l'accesso con le tue credenziali amministratore di OpenMediaVault.</p>
+        <p class="muted small mb-sm">
+          Accedi con le tue credenziali. Al primo accesso utilizza utente <code>admin</code> e password <code>openmediavault</code>.
+        </p>
         <div id="loginError" class="inline-alert error hidden"></div>
         <label class="field">
           <span>Utente</span>
@@ -517,6 +525,38 @@
           <input id="loginPass" type="password" class="input" autocomplete="current-password" required>
         </label>
         <button class="btn btn-primary btn-block" type="submit">Accedi</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Forced / Voluntary Password Change -->
+  <div id="modalChangePassword" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="cpModalTitle">Cambio Password Obbligatorio</h3>
+        <button id="btnCloseChangePass" class="btn-icon hidden" data-close-modal="modalChangePassword" type="button">&times;</button>
+      </div>
+      <form id="changePasswordForm" class="modal-body">
+        <div id="cpForcedNotice" class="inline-alert warning">
+          <strong>Primo accesso rilevato:</strong> per sicurezza devi cambiare la password predefinita (<code>openmediavault</code>) prima di utilizzare il servizio.
+        </div>
+        <div id="cpError" class="inline-alert error hidden"></div>
+        <label class="field">
+          <span>Password attuale</span>
+          <input id="cpCurrentPass" type="password" class="input" autocomplete="current-password" required>
+        </label>
+        <label class="field">
+          <span>Nuova password (min. 8 caratteri)</span>
+          <input id="cpNewPass" type="password" class="input" autocomplete="new-password" minlength="8" required>
+        </label>
+        <label class="field">
+          <span>Conferma nuova password</span>
+          <input id="cpConfirmPass" type="password" class="input" autocomplete="new-password" minlength="8" required>
+        </label>
+        <div class="btn-group">
+          <button id="btnCancelChangePass" class="btn btn-ghost hidden" data-close-modal="modalChangePassword" type="button">Annulla</button>
+          <button class="btn btn-primary btn-block" type="submit">Salva nuova password</button>
+        </div>
       </form>
     </div>
   </div>

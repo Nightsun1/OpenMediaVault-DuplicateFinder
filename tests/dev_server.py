@@ -62,7 +62,8 @@ def make_handler(state_dir: str, demo_locations: list):
             self.send_error(404)
 
         def do_POST(self) -> None:
-            if self.path.split("?", 1)[0] != "/rpc.php":
+            req_path = self.path.split("?", 1)[0]
+            if req_path not in ("/rpc.php", "/api.php", "/duplicatefinder/api.php"):
                 self.send_error(404)
                 return
             length = int(self.headers.get("Content-Length", "0"))
@@ -70,10 +71,35 @@ def make_handler(state_dir: str, demo_locations: list):
             service = body.get("service")
             method = body.get("method")
             params: Dict[str, Any] = body.get("params") or {}
+            token = (self.headers.get("X-DF-TOKEN") or "").strip()
 
             try:
                 if service != "DuplicateFinder":
                     raise ValueError(f"Unsupported service: {service}")
+
+                if method == "authStatus":
+                    self._send_json(200, {"response": engine.auth_status(state_dir, token), "error": None})
+                    return
+                if method == "authLogin":
+                    self._send_json(200, {"response": engine.auth_login(state_dir, params), "error": None})
+                    return
+
+                if req_path in ("/api.php", "/duplicatefinder/api.php"):
+                    auth = engine.auth_status(state_dir, token)
+                    if not auth.get("authenticated"):
+                        self._send_json(401, {"response": None, "error": {"code": 401, "message": "Autenticazione richiesta."}})
+                        return
+                    if method == "authChangePassword":
+                        p = dict(params)
+                        p["token"] = token
+                        self._send_json(200, {"response": engine.auth_change_password(state_dir, p), "error": None})
+                        return
+                    if method == "authLogout":
+                        self._send_json(200, {"response": engine.auth_logout(state_dir, token), "error": None})
+                        return
+                    if auth.get("must_change_password"):
+                        self._send_json(403, {"response": None, "error": {"code": 4031, "message": "PASSWORD_CHANGE_REQUIRED: Al primo accesso è obbligatorio cambiare la password predefinita."}})
+                        return
 
                 if method == "getSettings":
                     resp = {"enable": True, "port": 8089, "sslcertificateref": ""}

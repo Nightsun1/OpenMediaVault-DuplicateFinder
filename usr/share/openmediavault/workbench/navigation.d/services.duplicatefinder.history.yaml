@@ -1,0 +1,8 @@
+version: "1.0"
+type: navigation-item
+data:
+  path: "services.duplicatefinder.history"
+  text: _("Cronologia Scansioni")
+  position: 30
+  icon: "mdi:history"
+  url: "/services/duplicatefinder/history"

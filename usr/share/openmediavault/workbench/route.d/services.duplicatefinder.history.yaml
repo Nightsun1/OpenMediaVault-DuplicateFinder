@@ -1,0 +1,6 @@
+version: "1.0"
+type: route
+data:
+  url: "/services/duplicatefinder/history"
+  title: _("Cronologia Scansioni")
+  component: omv-services-duplicatefinder-history-datatable-page

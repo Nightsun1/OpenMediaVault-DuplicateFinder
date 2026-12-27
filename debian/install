@@ -3,8 +3,12 @@ usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py usr/lib/openmediavaul
 usr/share/openmediavault/engined/rpc/duplicatefinder.inc usr/share/openmediavault/engined/rpc/
 usr/share/openmediavault/datamodels/rpc.duplicatefinder.json usr/share/openmediavault/datamodels/
 usr/share/openmediavault/workbench/navigation.d/services.duplicatefinder.yaml usr/share/openmediavault/workbench/navigation.d/
-usr/share/openmediavault/workbench/route.d/services.duplicatefinder.yaml usr/share/openmediavault/workbench/route.d/
-usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-tabs-page.yaml usr/share/openmediavault/workbench/component.d/
+usr/share/openmediavault/workbench/navigation.d/services.duplicatefinder.settings.yaml usr/share/openmediavault/workbench/navigation.d/
+usr/share/openmediavault/workbench/navigation.d/services.duplicatefinder.overview.yaml usr/share/openmediavault/workbench/navigation.d/
+usr/share/openmediavault/workbench/navigation.d/services.duplicatefinder.history.yaml usr/share/openmediavault/workbench/navigation.d/
+usr/share/openmediavault/workbench/route.d/services.duplicatefinder.settings.yaml usr/share/openmediavault/workbench/route.d/
+usr/share/openmediavault/workbench/route.d/services.duplicatefinder.overview.yaml usr/share/openmediavault/workbench/route.d/
+usr/share/openmediavault/workbench/route.d/services.duplicatefinder.history.yaml usr/share/openmediavault/workbench/route.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-settings-form-page.yaml usr/share/openmediavault/workbench/component.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-overview-page.yaml usr/share/openmediavault/workbench/component.d/
 usr/share/openmediavault/workbench/component.d/omv-services-duplicatefinder-history-datatable-page.yaml usr/share/openmediavault/workbench/component.d/
@@ -12,4 +16,5 @@ etc/nginx/openmediavault-webgui.d/openmediavault-duplicatefinder.conf etc/nginx/
 var/www/openmediavault-duplicatefinder/index.html var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/styles.css var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/app.js var/www/openmediavault-duplicatefinder/
+var/www/openmediavault-duplicatefinder/api.php var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/export.php var/www/openmediavault-duplicatefinder/

@@ -1,6 +1,0 @@
-version: "1.0"
-type: route
-data:
-  url: "/services/duplicatefinder"
-  title: _("Ricerca Duplicati")
-  component: omv-services-duplicatefinder-tabs-page

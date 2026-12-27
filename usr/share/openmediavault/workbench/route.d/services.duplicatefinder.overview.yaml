@@ -1,0 +1,6 @@
+version: "1.0"
+type: route
+data:
+  url: "/services/duplicatefinder/overview"
+  title: _("Stato e Accesso")
+  component: omv-services-duplicatefinder-overview-page

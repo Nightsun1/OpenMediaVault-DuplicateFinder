@@ -14,7 +14,7 @@ data:
       - type: checkbox
         name: enable
         label: _("Abilita")
-        hint: _("Abilita o disabilita il servizio Ricerca Duplicati e la porta web dedicata.")
+        hint: _("Abilita o disabilita il servizio Ricerca Duplicati e la porta web dedicata. Nota accesso Web UI: utente predefinito 'admin', password iniziale 'openmediavault' (cambio password obbligatorio al primo accesso).")
         value: true
       - type: numberInput
         name: port
