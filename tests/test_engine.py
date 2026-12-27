@@ -253,6 +253,14 @@ class DuplicateEngineTests(unittest.TestCase):
         st2 = engine.auth_status(self.state_dir, tok)
         self.assertFalse(st2["authenticated"])
 
+        # Direct password change from OMV Settings (auth_set_password)
+        set_res = engine.auth_set_password(self.state_dir, {"new_password": "OmvAdminSetPass99!"})
+        self.assertTrue(set_res["ok"])
+        self.assertFalse(set_res["must_change_password"])
+        login2 = engine.auth_login(self.state_dir, {"username": "admin", "password": "OmvAdminSetPass99!"})
+        self.assertTrue(login2["authenticated"])
+        self.assertFalse(login2["must_change_password"])
+
     def test_list_directories(self) -> None:
         out = engine.list_directories(str(self.tmp))
         names = [d["name"] for d in out["directories"]]

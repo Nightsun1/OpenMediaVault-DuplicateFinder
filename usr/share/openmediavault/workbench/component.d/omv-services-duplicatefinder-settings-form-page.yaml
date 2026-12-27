@@ -19,7 +19,7 @@ data:
       - type: numberInput
         name: port
         label: _("Porta interfaccia web")
-        hint: _("Porta dedicata su cui raggiungere direttamente l'interfaccia web (es. 8089 -> http://IP-OMV:8089/). Resta comunque disponibile anche su /duplicatefinder/.")
+        hint: _("Porta dedicata su cui raggiungere direttamente l'interfaccia web (es. 8089).")
         value: 8089
         validators:
           required: true
@@ -38,9 +38,30 @@ data:
             service: DuplicateFinder
             get:
               method: getSslCertificates
+      - type: passwordInput
+        name: new_password
+        label: _("Nuova password Web UI")
+        hint: _("Lascia vuoto per mantenere la password attuale. Minimo 8 caratteri per cambiarla.")
+        value: ""
+        autocomplete: new-password
+        validators:
+          minLength: 8
+      - type: passwordInput
+        name: new_password_confirm
+        label: _("Conferma nuova password Web UI")
+        value: ""
+        autocomplete: new-password
+        validators:
+          minLength: 8
+      - type: textInput
+        name: webui_url
+        label: _("Indirizzo diretto Web UI")
+        readOnly: true
+        submitValue: false
+        value: ""
     buttons:
       - template: submit
       - text: _("Apri Interfaccia Completa")
         execute:
           type: url
-          url: "/duplicatefinder/"
+          url: "{{ webui_url }}"

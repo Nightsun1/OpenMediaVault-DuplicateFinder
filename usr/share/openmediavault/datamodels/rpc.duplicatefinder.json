@@ -19,6 +19,16 @@
           "type": "string",
           "required": false,
           "default": ""
+        },
+        "new_password": {
+          "type": "string",
+          "required": false,
+          "default": ""
+        },
+        "new_password_confirm": {
+          "type": "string",
+          "required": false,
+          "default": ""
         }
       }
     }

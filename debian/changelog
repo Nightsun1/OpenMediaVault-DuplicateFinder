@@ -1,3 +1,13 @@
+openmediavault-duplicatefinder (1.2.3) stable; urgency=medium
+
+  * Fixed "Apri Interfaccia Completa" button URLs in OMV Workbench (use
+    computed http(s)://<ip>:<port>/ URL instead of relative path that caused
+    Angular /#/404) and fixed History export URL (/download?service=...)
+  * Added Web UI password change fields directly inside OMV -> Servizi ->
+    Ricerca Duplicati -> Impostazioni
+  * Locked Web UI content behind auth gate & added cache-busting query params
+    so login + mandatory first-time password change are always enforced
+
 openmediavault-duplicatefinder (1.2.2) stable; urgency=medium
 
   * Fixed YAML ScannerError in settings form hint (removed unquoted colon-space

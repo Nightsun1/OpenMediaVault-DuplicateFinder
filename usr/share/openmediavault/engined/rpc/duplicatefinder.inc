@@ -27,6 +27,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     public function initialize() {
         $this->registerMethod('getSettings');
         $this->registerMethod('setSettings');
+        $this->registerMethod('getStatusForm');
         $this->registerMethod('getSslCertificates');
         $this->registerMethod('authStatus');
         $this->registerMethod('authLogin');
@@ -45,6 +46,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('getHistoryList');
         $this->registerMethod('clearAllHistory');
         $this->registerMethod('exportHistory');
+        $this->registerMethod('downloadHistory');
         $this->registerMethod('getNotifications');
         $this->registerMethod('dismissNotification');
         $this->registerMethod('deleteFiles');
@@ -307,19 +309,50 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     }
 
     /**
-     * Get plugin settings (enable, port, sslcertificateref).
+     * Build external Web UI URL using the NAS primary IP/hostname and configured port.
      */
-    public function getSettings($params, $context) {
-        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
-        return $this->loadSettings();
+    private function buildWebUiUrl(array $settings) {
+        $port = (int)($settings['port'] ?? 8089);
+        $proto = !empty($settings['sslcertificateref']) ? 'https' : 'http';
+        $host = trim((string)@shell_exec("hostname -I 2>/dev/null | awk '{print \$1}'"));
+        if ($host === '') {
+            $host = gethostbyname(gethostname());
+        }
+        if ($host === '' || $host === '127.0.0.1') {
+            $host = gethostname() ?: 'localhost';
+        }
+        return sprintf('%s://%s:%d/', $proto, $host, $port);
     }
 
     /**
-     * Update plugin settings and reconfigure Nginx port / SSL certificate.
+     * Get plugin settings (enable, port, sslcertificateref, webui_url).
+     */
+    public function getSettings($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $settings = $this->loadSettings();
+        $settings['webui_url'] = $this->buildWebUiUrl($settings);
+        $settings['new_password'] = '';
+        $settings['new_password_confirm'] = '';
+        return $settings;
+    }
+
+    /**
+     * Update plugin settings, optional Web UI password, and reconfigure Nginx.
      */
     public function setSettings($params, $context) {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
         $this->validateMethodParams($params, 'rpc.duplicatefinder.setsettings');
+
+        $newPass = (string)($params['new_password'] ?? '');
+        $newPassConfirm = (string)($params['new_password_confirm'] ?? '');
+        if ($newPass !== '' || $newPassConfirm !== '') {
+            if ($newPass !== $newPassConfirm) {
+                throw new \OMV\Exception('Le due nuove password non coincidono.');
+            }
+            if (strlen($newPass) < 8) {
+                throw new \OMV\Exception('La nuova password deve contenere almeno 8 caratteri.');
+            }
+        }
 
         $settings = [
             'enable' => !empty($params['enable']),
@@ -335,7 +368,26 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $path = $this->stateDir . '/settings.json';
         @file_put_contents($path, json_encode($settings, JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE));
 
+        if ($newPass !== '') {
+            $this->runEngine(['auth-set-password'], ['new_password' => $newPass]);
+        }
+
+        $settings['webui_url'] = $this->buildWebUiUrl($settings);
+        $settings['new_password'] = '';
+        $settings['new_password_confirm'] = '';
         return $settings;
+    }
+
+    /**
+     * Return status & access details for the OMV Workbench formPage.
+     */
+    public function getStatusForm($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $settings = $this->loadSettings();
+        return [
+            'webui_url' => $this->buildWebUiUrl($settings),
+            'status_summary' => $this->getStatusText($params, $context),
+        ];
     }
 
     /**
@@ -583,6 +635,20 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     public function exportHistory($params, $context) {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
         return $this->runEngine(['export-history']);
+    }
+
+    /**
+     * Download handler for OMV /download?service=DuplicateFinder&method=downloadHistory
+     */
+    public function downloadHistory($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $res = $this->runEngine(['export-history']);
+        return [
+            'filename' => $res['filename'] ?? 'omv-duplicatefinder-cronologia.txt',
+            'content' => $res['content'] ?? '',
+            'contentType' => 'text/plain; charset=utf-8',
+            'unlink' => false,
+        ];
     }
 
     /**

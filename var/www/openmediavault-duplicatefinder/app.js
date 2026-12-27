@@ -165,9 +165,14 @@
     return json.response;
   }
 
-  function updateAuthHeaderButtons(isAuth) {
+  function updateAuthHeaderButtons(isAuth, unlocked = false) {
     $("btnChangePassHeader").classList.toggle("hidden", !isAuth);
     $("btnLogout").classList.toggle("hidden", !isAuth);
+    $("mainTabsBar").classList.toggle("hidden", !unlocked);
+    $("mainContentArea").classList.toggle("hidden", !unlocked);
+    if (!unlocked) {
+      $("selectionBar").classList.add("hidden");
+    }
   }
 
   function openChangePasswordModal(forced) {
@@ -1400,11 +1405,12 @@
           state.dfToken = res.token;
           localStorage.setItem("omv_df_token", res.token);
           state.authenticatedUser = res.username || "admin";
-          updateAuthHeaderButtons(true);
           closeModal("modalLogin");
           if (res.must_change_password) {
+            updateAuthHeaderButtons(true, false);
             openChangePasswordModal(true);
           } else {
+            updateAuthHeaderButtons(true, true);
             bootstrap();
           }
         }
@@ -1459,25 +1465,31 @@
     try {
       const auth = await rpcCall("DuplicateFinder", "authStatus", {});
       if (!auth || !auth.authenticated) {
-        updateAuthHeaderButtons(false);
+        updateAuthHeaderButtons(false, false);
         openModal("modalLogin");
         return;
       }
       state.authenticatedUser = auth.username || "admin";
-      updateAuthHeaderButtons(true);
       if (auth.must_change_password) {
+        updateAuthHeaderButtons(true, false);
         openChangePasswordModal(true);
         return;
       }
 
+      updateAuthHeaderButtons(true, true);
       await loadServiceSettings();
       await loadAlgorithms();
       await loadSharedFolders();
       await loadResults();
       await loadNotifications(false);
       await pollStatusAndNotifications();
-    } catch {
-      // Login or forced password change modal already shown
+    } catch (err) {
+      if (!state.dfToken) {
+        updateAuthHeaderButtons(false, false);
+        openModal("modalLogin");
+      } else if (err && err.message) {
+        showToast(err.message, "error");
+      }
     }
   }
 

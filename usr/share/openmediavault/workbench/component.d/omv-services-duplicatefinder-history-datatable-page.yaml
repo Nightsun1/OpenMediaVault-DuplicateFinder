@@ -61,17 +61,11 @@ data:
         sortable: true
     actions:
       - type: iconButton
-        tooltip: _("Apri Interfaccia Completa")
-        icon: mdi:open-in-new
-        execute:
-          type: url
-          url: "/duplicatefinder/"
-      - type: iconButton
         tooltip: _("Esporta cronologia in file di testo (.txt)")
         icon: mdi:download
         execute:
           type: url
-          url: "/duplicatefinder/export.php"
+          url: "/download?service=DuplicateFinder&method=downloadHistory"
       - type: iconButton
         tooltip: _("Elimina voce cronologia")
         icon: delete

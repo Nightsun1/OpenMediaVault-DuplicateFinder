@@ -1895,6 +1895,20 @@ def auth_reset_default(state_dir: str) -> Dict[str, Any]:
     return {"ok": True, "username": "admin", "must_change_password": True}
 
 
+def auth_set_password(state_dir: str, payload: Dict[str, Any]) -> Dict[str, Any]:
+    """Set Web UI password directly from OMV admin Settings."""
+    new_pw = str(payload.get("new_password", ""))
+    if len(new_pw) < 8:
+        raise ValueError("La nuova password deve contenere almeno 8 caratteri.")
+    data = _load_auth(state_dir)
+    data["password_hash"] = _hash_password(new_pw)
+    data["must_change_password"] = False
+    data["sessions"] = {}
+    data["updated_at"] = now_iso()
+    _save_auth(state_dir, data)
+    return {"ok": True, "username": data.get("username", "admin"), "must_change_password": False}
+
+
 def read_stdin_json() -> Dict[str, Any]:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -1947,6 +1961,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub.add_parser("auth-change-password")
     sub.add_parser("auth-logout")
     sub.add_parser("auth-reset")
+    sub.add_parser("auth-set-password")
 
     args = parser.parse_args(argv)
     try:
@@ -2002,6 +2017,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             out = auth_logout(args.state_dir, str(p.get("token", "")))
         elif args.cmd == "auth-reset":
             out = auth_reset_default(args.state_dir)
+        elif args.cmd == "auth-set-password":
+            out = auth_set_password(args.state_dir, read_stdin_json())
         else:
             raise ValueError(f"Comando sconosciuto: {args.cmd}")
 
