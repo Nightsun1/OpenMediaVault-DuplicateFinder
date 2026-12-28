@@ -207,6 +207,11 @@ class DuplicateEngineTests(unittest.TestCase):
         self.assertIn(st["job_id"], txt)
         self.assertIn("SCANSIONI REGISTRATE (1)", txt)
 
+        txt_full = engine.export_history_text(self.state_dir, include_duplicates=True, job_id=st["job_id"])
+        self.assertIn("File Duplicati (1 gruppi)", txt_full)
+        self.assertIn("doc1.txt", txt_full)
+        self.assertIn("doc1_copy.txt", txt_full)
+
         res = engine.clear_all_history(self.state_dir)
         self.assertTrue(res["ok"])
         self.assertEqual(res["removed_jobs"], 1)

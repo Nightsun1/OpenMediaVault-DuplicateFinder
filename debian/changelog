@@ -1,3 +1,12 @@
+openmediavault-duplicatefinder (1.5.0) stable; urgency=medium
+
+  * Added near-real-time live duplicate preview toggle in Results while a scan
+    is running
+  * Added Pause / Resume support for background scan jobs
+  * Added configurable results page size selector (50, 100, 250, 500, 1000, All)
+  * Added full history export including all duplicate file paths (globally and
+    per completed scan job) in both Web UI and OMV Workbench
+
 openmediavault-duplicatefinder (1.4.0) stable; urgency=medium
 
   * Implemented full OMV-compatible multilingual support (English, Italian,

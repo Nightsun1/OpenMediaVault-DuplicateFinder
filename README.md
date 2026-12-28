@@ -78,7 +78,7 @@ Copia la cartella `openmediavault-duplicatefinder` sul tuo server OpenMediaVault
 cd openmediavault-duplicatefinder
 chmod +x build-deb.sh
 ./build-deb.sh
-sudo dpkg -i openmediavault-duplicatefinder_1.4.0_all.deb
+sudo dpkg -i openmediavault-duplicatefinder_1.5.0_all.deb
 sudo apt-get install -f
 ```
 

@@ -67,6 +67,12 @@ data:
           type: url
           url: "/download?service=DuplicateFinder&method=downloadHistory"
       - type: iconButton
+        tooltip: _("Export history with duplicate files (.txt)")
+        icon: mdi:file-document-outline
+        execute:
+          type: url
+          url: "/download?service=DuplicateFinder&method=downloadHistoryWithDuplicates"
+      - type: iconButton
         tooltip: _("Delete history entry")
         icon: delete
         enabledConstraints:

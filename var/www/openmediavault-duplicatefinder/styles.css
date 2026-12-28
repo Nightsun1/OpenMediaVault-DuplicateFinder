@@ -396,9 +396,20 @@ html[data-theme="dark"] .topbar {
   font-weight: 700;
 }
 .status-running { background: var(--info-soft); color: var(--info); }
+.status-paused { background: var(--warning-soft); color: var(--warning); }
 .status-completed { background: var(--success-soft); color: var(--success); }
 .status-cancelled { background: var(--warning-soft); color: var(--warning); }
 .status-error { background: var(--danger-soft); color: var(--danger); }
+
+.live-results-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 12px 18px;
+  border-left: 4px solid var(--info);
+}
 
 /* Path Picker */
 .path-input-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }

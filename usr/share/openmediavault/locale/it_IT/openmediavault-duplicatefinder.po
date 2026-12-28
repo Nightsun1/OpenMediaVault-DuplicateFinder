@@ -88,6 +88,9 @@ msgstr "Spazio Recuperabile"
 msgid "Export history to text file (.txt)"
 msgstr "Esporta cronologia in file di testo (.txt)"
 
+msgid "Export history with duplicate files (.txt)"
+msgstr "Esporta cronologia con file duplicati (.txt)"
+
 msgid "Delete history entry"
 msgstr "Elimina voce cronologia"
 

@@ -12,7 +12,7 @@ filesystem browsing, and server-validated safe file deletion.
 
 from __future__ import annotations
 
-APP_VERSION = "1.4.0"
+APP_VERSION = "1.5.0"
 APP_AUTHOR = "Armando Novara"
 APP_LICENSE = "GNU GPLv3"
 
@@ -45,6 +45,7 @@ CHUNK_SIZE = 1024 * 1024  # 1 MiB streaming buffer
 PARTIAL_SAMPLE_SIZE = 64 * 1024  # 64 KiB head / mid / tail
 BYTE_CMP_CHUNK = 64 * 1024  # 64 KiB simultaneous comparison chunk
 PROGRESS_INTERVAL_SEC = 0.35
+LIVE_RESULTS_INTERVAL_SEC = 3.0
 
 ALGORITHMS: List[Dict[str, Any]] = [
     {
@@ -277,8 +278,10 @@ def job_paths(state_dir: str, job_id: str) -> Dict[str, Path]:
         "dir": jdir,
         "status": jdir / "status.json",
         "results": jdir / "results.json",
+        "live_results": jdir / "live_results.json",
         "config": jdir / "config.json",
         "cancel": jdir / "cancel.flag",
+        "pause": jdir / "pause.flag",
         "log": dirs["logs"] / f"{safe_id}.log",
         "current": dirs["base"] / "current.json",
         "history": dirs["base"] / "history.json",
@@ -585,7 +588,9 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
 
     start_wall = time.time()
     last_emit = 0.0
+    last_live_emit = 0.0
     cancel_requested = False
+    paused_offset_hooks: List[Callable[[float], None]] = []
 
     def handle_sigterm(_signum: int, _frame: Any) -> None:
         nonlocal cancel_requested
@@ -627,9 +632,98 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
     }
 
     def check_cancel() -> None:
-        nonlocal cancel_requested
+        nonlocal cancel_requested, start_wall
         if cancel_requested or jp["cancel"].exists():
             raise ScanCancelledError("Scansione annullata dall'utente.")
+        if jp["pause"].exists():
+            pause_began = time.time()
+            prev_status = status["status"]
+            prev_phase_label = status["phase_label"]
+            prev_eta = status["eta_seconds"]
+            status["status"] = "paused"
+            status["phase_label"] = "Scansione in pausa"
+            status["eta_seconds"] = None
+            status["speed_bps"] = 0
+            emit_status(force=True)
+            while jp["pause"].exists():
+                if cancel_requested or jp["cancel"].exists():
+                    raise ScanCancelledError("Scansione annullata dall'utente.")
+                time.sleep(0.3)
+            paused_delta = max(0.0, time.time() - pause_began)
+            start_wall += paused_delta
+            for shift_fn in paused_offset_hooks:
+                shift_fn(paused_delta)
+            status["status"] = prev_status
+            status["phase_label"] = prev_phase_label
+            status["eta_seconds"] = prev_eta
+            emit_status(force=True)
+
+    def maybe_emit_live_results(raw_groups: Iterable[Tuple[str, List[FileEntry]]], force: bool = False) -> None:
+        nonlocal last_live_emit
+        now = time.monotonic()
+        if not force and (now - last_live_emit) < LIVE_RESULTS_INTERVAL_SEC:
+            return
+        last_live_emit = now
+        live_groups: List[Dict[str, Any]] = []
+        for idx, (signature, members) in enumerate(raw_groups, start=1):
+            if len(members) < 2:
+                continue
+            members_sorted = sorted(members, key=lambda m: (m.mtime, m.path))
+            files_out: List[Dict[str, Any]] = [
+                {
+                    "path": m.path,
+                    "name": m.name,
+                    "directory": m.directory,
+                    "size": m.size,
+                    "size_human": format_bytes(m.size),
+                    "mtime": m.mtime,
+                    "mtime_iso": datetime.fromtimestamp(m.mtime, tz=timezone.utc).isoformat(),
+                    "dev": m.dev,
+                    "ino": m.ino,
+                    "nlink": m.nlink,
+                }
+                for m in members_sorted
+            ]
+            annotate_hardlinks(files_out)
+            wasted = compute_wasted_bytes_for_group(files_out)
+            live_groups.append(
+                {
+                    "id": f"live-{idx:05d}",
+                    "signature": signature,
+                    "size": members_sorted[0].size,
+                    "size_human": format_bytes(members_sorted[0].size),
+                    "count": len(files_out),
+                    "wasted_bytes": wasted,
+                    "wasted_bytes_human": format_bytes(wasted),
+                    "files": files_out,
+                }
+            )
+        live_groups.sort(key=lambda g: (-g["wasted_bytes"], -g["size"], -g["count"], g["files"][0]["name"]))
+        for idx, g in enumerate(live_groups, start=1):
+            g["id"] = f"g-{idx:05d}"
+        totals = compute_scan_totals(live_groups)
+        dirs_stats = build_directory_stats(live_groups)
+        atomic_write_json(
+            jp["live_results"],
+            {
+                "job_id": job_id,
+                "is_live": True,
+                "algorithm": algo,
+                "algorithm_name": algo_info["name"],
+                "algorithm_risk": algo_info["risk"],
+                "paths": paths,
+                "options": options,
+                "completed_at": now_iso(),
+                "duration_seconds": round(max(0.001, time.time() - start_wall), 2),
+                "files_scanned": status["files_scanned"],
+                "files_eligible": status["files_eligible"],
+                "errors_count": status["errors_count"],
+                "errors": status["errors"],
+                "summary": totals,
+                "directories": dirs_stats,
+                "groups": live_groups,
+            },
+        )
 
     def add_error(path: str, message: str) -> None:
         status["errors_count"] += 1
@@ -877,6 +971,12 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
                     end_pct = 92.0 if verify_byte_by_byte and algo != "byte_by_byte" else 97.0
                     span = end_pct - start_pct
                     full_start_wall = time.time()
+                    paused_offset_hooks.append(lambda d: _shift_full(d))
+
+                    def _shift_full(delta: float) -> None:
+                        nonlocal full_start_wall
+                        full_start_wall += delta
+
                     bytes_done = 0
 
                     status["candidates"] = len(full_candidates)
@@ -912,6 +1012,7 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
                                 status["groups_found"] = len(final_groups_raw)
                                 status["duplicate_files_found"] += len(sg)
                                 status["wasted_bytes"] += sg[0].size * (len(sg) - 1)
+                            maybe_emit_live_results(final_groups_raw)
                             # Account roughly for bucket bytes when early-exiting mismatch
                             emit_status()
                     else:
@@ -934,6 +1035,10 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
                                 elif len(hash_buckets[(e.size, digest)]) > 2:
                                     status["duplicate_files_found"] += 1
                                     status["wasted_bytes"] += e.size
+                                if status["groups_found"] > 0:
+                                    maybe_emit_live_results(
+                                        (d, m) for (_s, d), m in hash_buckets.items() if len(m) >= 2
+                                    )
                             except ScanCancelledError:
                                 raise
                             except OSError as exc:
@@ -1110,9 +1215,9 @@ def run_scan_job(state_dir: str, job_id: str) -> int:
 def start_scan(state_dir: str, payload: Dict[str, Any]) -> Dict[str, Any]:
     dirs = ensure_state_dirs(state_dir)
     current = read_json(dirs["base"] / "current.json")
-    if current and current.get("status") == "running" and is_pid_alive(current.get("pid")):
+    if current and current.get("status") in ("running", "paused") and is_pid_alive(current.get("pid")):
         raise RuntimeError(
-            "È già in corso una scansione in background. Attendine il completamento o annullala."
+            "È già in corso una scansione in background. Attendine il completamento, riprendila o annullala."
         )
 
     paths = normalize_input_paths(payload.get("paths", []))
@@ -1270,13 +1375,42 @@ def get_status(state_dir: str, job_id: Optional[str] = None) -> Dict[str, Any]:
     return st
 
 
-def cancel_scan(state_dir: str, job_id: Optional[str] = None) -> Dict[str, Any]:
+def pause_scan(state_dir: str, job_id: Optional[str] = None) -> Dict[str, Any]:
     st = get_status(state_dir, job_id)
     if not st.get("job_id") or st.get("status") != "running":
+        return {"paused": False, "message": "Nessuna scansione attiva da mettere in pausa."}
+
+    jp = job_paths(state_dir, st["job_id"])
+    jp["pause"].write_text(now_iso(), encoding="utf-8")
+    return {"paused": True, "job_id": st["job_id"], "message": "Pausa richiesta."}
+
+
+def resume_scan(state_dir: str, job_id: Optional[str] = None) -> Dict[str, Any]:
+    st = get_status(state_dir, job_id)
+    if not st.get("job_id") or st.get("status") not in ("paused", "running"):
+        return {"resumed": False, "message": "Nessuna scansione in pausa da riprendere."}
+
+    jp = job_paths(state_dir, st["job_id"])
+    if jp["pause"].exists():
+        try:
+            jp["pause"].unlink()
+        except OSError:
+            pass
+    return {"resumed": True, "job_id": st["job_id"], "message": "Ripresa richiesta."}
+
+
+def cancel_scan(state_dir: str, job_id: Optional[str] = None) -> Dict[str, Any]:
+    st = get_status(state_dir, job_id)
+    if not st.get("job_id") or st.get("status") not in ("running", "paused"):
         return {"cancelled": False, "message": "Nessuna scansione attiva da annullare."}
 
     jp = job_paths(state_dir, st["job_id"])
     jp["cancel"].write_text(now_iso(), encoding="utf-8")
+    if jp["pause"].exists():
+        try:
+            jp["pause"].unlink()
+        except OSError:
+            pass
     pid = st.get("pid")
     if pid and is_pid_alive(pid):
         try:
@@ -1297,18 +1431,28 @@ def get_results(
     offset: int = 0,
     limit: int = 50,
     include_all: bool = False,
+    allow_live: bool = False,
 ) -> Dict[str, Any]:
     dirs = ensure_state_dirs(state_dir)
     if not job_id:
-        history = read_json(dirs["base"] / "history.json", []) or []
-        completed = [h for h in history if h.get("status") == "completed"]
-        if completed:
-            job_id = completed[0]["job_id"]
+        current = read_json(dirs["base"] / "current.json")
+        if allow_live and current and current.get("status") in ("running", "paused") and current.get("job_id"):
+            job_id = current["job_id"]
         else:
-            return {"has_results": False, "job_id": None, "groups": [], "directories": []}
+            history = read_json(dirs["base"] / "history.json", []) or []
+            completed = [h for h in history if h.get("status") == "completed"]
+            if completed:
+                job_id = completed[0]["job_id"]
+            else:
+                return {"has_results": False, "job_id": None, "groups": [], "directories": []}
 
     jp = job_paths(state_dir, job_id)
     data = read_json(jp["results"])
+    is_live = False
+    if not data and allow_live:
+        data = read_json(jp["live_results"])
+        if data:
+            is_live = True
     if not data:
         return {"has_results": False, "job_id": job_id, "groups": [], "directories": []}
 
@@ -1357,6 +1501,7 @@ def get_results(
 
     return {
         "has_results": True,
+        "is_live": is_live,
         "job_id": data["job_id"],
         "algorithm": data["algorithm"],
         "algorithm_name": data["algorithm_name"],
@@ -1646,14 +1791,23 @@ def clear_all_history(state_dir: str) -> Dict[str, Any]:
     return {"ok": True, "removed_jobs": removed_count, "kept_running": len(kept_jobs)}
 
 
-def export_history_text(state_dir: str) -> str:
+def export_history_text(
+    state_dir: str,
+    include_duplicates: bool = False,
+    job_id: Optional[str] = None,
+) -> str:
     hist = get_history(state_dir)
     jobs = hist.get("jobs", [])
+    if job_id:
+        jobs = [j for j in jobs if j.get("job_id") == job_id]
     deletions = hist.get("deletions", [])
+    if job_id:
+        deletions = [d for d in deletions if d.get("job_id") == job_id]
 
+    title_suffix = " (Con File Duplicati)" if include_duplicates else ""
     lines = [
         "====================================================================",
-        "  OpenMediaVault Duplicate Finder - Esportazione Cronologia",
+        f"  OpenMediaVault Duplicate Finder - Esportazione Cronologia{title_suffix}",
         f"  Generato il (UTC): {now_iso()}",
         "====================================================================",
         "",
@@ -1664,7 +1818,8 @@ def export_history_text(state_dir: str) -> str:
         lines.append("(Nessuna scansione registrata)")
     else:
         for idx, j in enumerate(jobs, start=1):
-            lines.append(f"[{idx}] Job ID      : {j.get('job_id', '-')}")
+            jid = j.get("job_id", "-")
+            lines.append(f"[{idx}] Job ID      : {jid}")
             lines.append(f"    Stato       : {j.get('status', '-')}")
             lines.append(f"    Avviata     : {j.get('started_at', '-')}")
             lines.append(f"    Completata  : {j.get('finished_at') or '-'}")
@@ -1676,6 +1831,21 @@ def export_history_text(state_dir: str) -> str:
             lines.append(f"    Gruppi dup. : {j.get('groups_found', 0)}")
             lines.append(f"    File dup.   : {j.get('duplicate_files_found', 0)}")
             lines.append(f"    Spazio rec. : {j.get('wasted_bytes_human', '0 B')}")
+            if include_duplicates and jid != "-":
+                jp = job_paths(state_dir, jid)
+                res_data = read_json(jp["results"]) or read_json(jp["live_results"])
+                if res_data and res_data.get("groups"):
+                    groups = res_data["groups"]
+                    lines.append(f"    --- File Duplicati ({len(groups)} gruppi) ---")
+                    for g_idx, g in enumerate(groups, start=1):
+                        lines.append(
+                            f"      Gruppo #{g_idx} | {g.get('size_human', '0 B')} x {g.get('count', 0)} copie "
+                            f"| Recuperabili: {g.get('wasted_bytes_human', '0 B')}"
+                        )
+                        for f in g.get("files", []):
+                            lines.append(f"        - {f.get('path', '')}")
+                else:
+                    lines.append("    --- File Duplicati: nessuno ---")
             lines.append("")
 
     lines.append(f"--- REGISTRO ELIMINAZIONI ({len(deletions)}) ---\n")
@@ -1943,6 +2113,12 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_status = sub.add_parser("status")
     p_status.add_argument("--job-id", default=None)
 
+    p_pause = sub.add_parser("pause")
+    p_pause.add_argument("--job-id", default=None)
+
+    p_resume = sub.add_parser("resume")
+    p_resume.add_argument("--job-id", default=None)
+
     p_cancel = sub.add_parser("cancel")
     p_cancel.add_argument("--job-id", default=None)
 
@@ -1952,7 +2128,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     sub.add_parser("history")
     sub.add_parser("clear-history")
-    sub.add_parser("export-history")
+    p_exph = sub.add_parser("export-history")
+    p_exph.add_argument("--include-duplicates", action="store_true")
+    p_exph.add_argument("--job-id", default=None)
     sub.add_parser("notifications")
 
     p_dismiss = sub.add_parser("dismiss-notification")
@@ -1983,6 +2161,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             return run_scan_job(args.state_dir, args.job_id)
         elif args.cmd == "status":
             out = get_status(args.state_dir, args.job_id)
+        elif args.cmd == "pause":
+            out = pause_scan(args.state_dir, args.job_id)
+        elif args.cmd == "resume":
+            out = resume_scan(args.state_dir, args.job_id)
         elif args.cmd == "cancel":
             out = cancel_scan(args.state_dir, args.job_id)
         elif args.cmd == "results":
@@ -1998,13 +2180,30 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
                 offset=int(p.get("offset", 0)),
                 limit=int(p.get("limit", 50)),
                 include_all=bool(p.get("include_all", False)),
+                allow_live=bool(p.get("allow_live", False)),
             )
         elif args.cmd == "history":
             out = get_history(args.state_dir)
         elif args.cmd == "clear-history":
             out = clear_all_history(args.state_dir)
         elif args.cmd == "export-history":
-            out = {"filename": "omv-duplicatefinder-cronologia.txt", "content": export_history_text(args.state_dir)}
+            fname = (
+                f"omv-duplicatefinder-duplicati-{args.job_id}.txt"
+                if args.job_id
+                else (
+                    "omv-duplicatefinder-cronologia-duplicati.txt"
+                    if args.include_duplicates
+                    else "omv-duplicatefinder-cronologia.txt"
+                )
+            )
+            out = {
+                "filename": fname,
+                "content": export_history_text(
+                    args.state_dir,
+                    include_duplicates=args.include_duplicates,
+                    job_id=args.job_id or None,
+                ),
+            }
         elif args.cmd == "notifications":
             out = get_notifications(args.state_dir)
         elif args.cmd == "dismiss-notification":

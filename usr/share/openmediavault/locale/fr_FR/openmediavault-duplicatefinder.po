@@ -88,6 +88,9 @@ msgstr "Espace récupérable"
 msgid "Export history to text file (.txt)"
 msgstr "Exporter l'historique en fichier texte (.txt)"
 
+msgid "Export history with duplicate files (.txt)"
+msgstr "Exporter l'historique avec les fichiers en double (.txt)"
+
 msgid "Delete history entry"
 msgstr "Supprimer l'entrée d'historique"
 

@@ -1,7 +1,6 @@
 (() => {
   "use strict";
 
-  const PAGE_SIZE = 40;
   const POLL_RUNNING_MS = 1000;
   const POLL_IDLE_MS = 6000;
   const BASE_PATH = window.location.pathname.startsWith("/duplicatefinder")
@@ -36,6 +35,9 @@
     fileByPath: new Map(),
     groupByPath: new Map(),
     page: 0,
+    pageSize: localStorage.getItem("omv_df_page_size") || "50",
+    livePreviewEnabled: localStorage.getItem("omv_df_live_results") === "1",
+    pollTickCount: 0,
     filterSearch: "",
     filterDirectory: "",
     filterSort: "wasted_desc",
@@ -163,7 +165,7 @@
 
     if (!Object.keys(i18n.fallback).length) {
       try {
-        i18n.fallback = await fetchJsonQuiet(`${BASE_PATH}i18n/en.json?v=1.4.0`);
+        i18n.fallback = await fetchJsonQuiet(`${BASE_PATH}i18n/en.json?v=1.5.0`);
       } catch {
         i18n.fallback = {};
       }
@@ -173,7 +175,7 @@
       i18n.dict = i18n.fallback;
     } else {
       try {
-        i18n.dict = await fetchJsonQuiet(`${BASE_PATH}i18n/${encodeURIComponent(code)}.json?v=1.4.0`);
+        i18n.dict = await fetchJsonQuiet(`${BASE_PATH}i18n/${encodeURIComponent(code)}.json?v=1.5.0`);
       } catch {
         i18n.dict = i18n.fallback;
       }
@@ -183,7 +185,7 @@
 
   async function initI18n() {
     try {
-      i18n.manifest = await fetchJsonQuiet(`${BASE_PATH}i18n/languages.json?v=1.4.0`);
+      i18n.manifest = await fetchJsonQuiet(`${BASE_PATH}i18n/languages.json?v=1.5.0`);
     } catch {
       i18n.manifest = {
         default: "en",
@@ -489,11 +491,11 @@
       overlapBox.classList.add("hidden");
     }
 
-    const isRunning = state.lastStatus && state.lastStatus.status === "running";
-    btnStart.disabled = !state.serviceEnabled || !!isRunning;
+    const isActive = state.lastStatus && (state.lastStatus.status === "running" || state.lastStatus.status === "paused");
+    btnStart.disabled = !state.serviceEnabled || !!isActive;
     if (!state.serviceEnabled) {
       hint.textContent = t("scan.readyHintDisabled");
-    } else if (isRunning) {
+    } else if (isActive) {
       hint.textContent = t("scan.readyHintRunning");
     } else {
       hint.textContent = t("scan.readyHintCount", { count: state.selectedPaths.length });
@@ -619,6 +621,28 @@
     }
   }
 
+  async function pauseScan() {
+    if (!state.lastStatus || !state.lastStatus.job_id) return;
+    try {
+      await rpcCall("DuplicateFinder", "pauseScan", { job_id: state.lastStatus.job_id });
+      showToast(t("toast.pauseSent"), "info");
+      schedulePoll(350);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
+  async function resumeScan() {
+    if (!state.lastStatus || !state.lastStatus.job_id) return;
+    try {
+      await rpcCall("DuplicateFinder", "resumeScan", { job_id: state.lastStatus.job_id });
+      showToast(t("toast.resumeSent"), "info");
+      schedulePoll(350);
+    } catch (err) {
+      showToast(err.message, "error");
+    }
+  }
+
   async function cancelScan() {
     if (!state.lastStatus || !state.lastStatus.job_id) return;
     try {
@@ -643,9 +667,17 @@
       renderProgress(st);
       renderSelectedPaths();
 
-      if (prev && prev.status === "running" && st.status !== "running") {
+      const isActive = st.status === "running" || st.status === "paused";
+      if (isActive && state.livePreviewEnabled) {
+        state.pollTickCount = (state.pollTickCount + 1) % 3;
+        if (state.pollTickCount === 0 || !state.resultsMeta || !state.resultsMeta.is_live) {
+          await loadResults(st.job_id, true);
+        }
+      }
+
+      if (prev && (prev.status === "running" || prev.status === "paused") && !isActive) {
         if (st.status === "completed") {
-          await loadResults(st.job_id);
+          await loadResults(st.job_id, false);
           const msg = t("toast.scanCompletedMsg", {
             groups: st.groups_found || 0,
             bytes: st.wasted_bytes_human || "0 B",
@@ -660,7 +692,7 @@
       }
 
       await loadNotifications(true);
-      schedulePoll(st.status === "running" ? POLL_RUNNING_MS : POLL_IDLE_MS);
+      schedulePoll(isActive ? POLL_RUNNING_MS : POLL_IDLE_MS);
     } catch {
       schedulePoll(POLL_IDLE_MS);
     }
@@ -674,23 +706,33 @@
     if (!st || !st.job_id || st.status === "idle") {
       card.classList.add("hidden");
       pill.classList.add("hidden");
+      $("liveResultsBar").classList.add("hidden");
       document.title = baseTitle;
       return;
     }
 
     const isRunning = st.status === "running";
+    const isPaused = st.status === "paused";
+    const isActive = isRunning || isPaused;
     const pct = Math.max(0, Math.min(100, Number(st.percent) || 0));
 
-    if (isRunning) {
+    $("liveResultsBar").classList.toggle("hidden", !isActive);
+    $("liveResultsHint").textContent = isActive
+      ? t("res.liveHint", { groups: st.groups_found || 0, percent: pct.toFixed(1) })
+      : "";
+
+    if (isActive) {
       pill.classList.remove("hidden");
-      $("bgStatusPillText").textContent = t("bg.pill", { percent: pct.toFixed(1) });
+      $("bgStatusPillText").textContent = isPaused
+        ? t("bg.pillPaused", { percent: pct.toFixed(1) })
+        : t("bg.pill", { percent: pct.toFixed(1) });
       document.title = `(${pct.toFixed(0)}%) ${baseTitle}`;
     } else {
       pill.classList.add("hidden");
       document.title = st.status === "completed" ? `✓ ${baseTitle}` : baseTitle;
     }
 
-    if (!isRunning && state.progressDismissedJobId === st.job_id) {
+    if (!isActive && state.progressDismissedJobId === st.job_id) {
       card.classList.add("hidden");
       return;
     }
@@ -701,10 +743,10 @@
     badge.textContent = statusLabel(st.status);
 
     const aName = algoName(st.algorithm, st.algorithm_name || st.algorithm);
-    $("progressTitle").textContent = isRunning
+    $("progressTitle").textContent = isActive
       ? t("prog.titleRunning", { algo: aName })
       : t("prog.titleDone", { status: statusLabel(st.status), algo: aName });
-    $("progressPhaseLabel").textContent = st.phase_label || "";
+    $("progressPhaseLabel").textContent = isPaused ? t("status.paused") : (st.phase_label || "");
     $("progressPercent").textContent = `${pct.toFixed(1)}%`;
     $("progressBar").style.width = `${pct}%`;
     $("progFilesScanned").textContent = Number(st.files_scanned || 0).toLocaleString(i18n.activeBcp47);
@@ -713,13 +755,15 @@
     $("progEta").textContent = isRunning ? formatEta(st.eta_seconds) : "—";
     $("progGroups").textContent = Number(st.groups_found || 0).toLocaleString(i18n.activeBcp47);
     $("progWasted").textContent = st.wasted_bytes_human || formatBytes(st.wasted_bytes || 0);
-    $("progCurrentFile").textContent = isRunning && st.current_file
+    $("progCurrentFile").textContent = isActive && st.current_file
       ? t("prog.currentFile", { path: st.current_file })
       : "";
 
-    $("btnCancelScan").classList.toggle("hidden", !isRunning);
+    $("btnPauseScan").classList.toggle("hidden", !isRunning);
+    $("btnResumeScan").classList.toggle("hidden", !isPaused);
+    $("btnCancelScan").classList.toggle("hidden", !isActive);
     $("btnViewProgressResults").classList.toggle("hidden", st.status !== "completed");
-    $("btnHideProgress").classList.toggle("hidden", isRunning);
+    $("btnHideProgress").classList.toggle("hidden", isActive);
   }
 
   // ---------- Notifications ----------
@@ -767,23 +811,27 @@
   }
 
   // ---------- Results Loading & Selection Analysis ----------
-  async function loadResults(jobId = null) {
+  async function loadResults(jobId = null, allowLive = false) {
     try {
       const data = await rpcCall("DuplicateFinder", "getResults", {
         job_id: jobId || null,
         include_all: true,
+        allow_live: allowLive,
       });
       if (!data.has_results) {
-        state.currentJobId = null;
-        state.allGroups = [];
-        state.directories = [];
-        state.resultsMeta = null;
-        state.selectedFiles.clear();
-        rebuildIndexMaps();
-        $("resultsEmpty").classList.remove("hidden");
-        $("resultsContainer").classList.add("hidden");
-        $("tabResultsBadge").classList.add("hidden");
-        updateSelectionBar();
+        if (!allowLive) {
+          state.currentJobId = null;
+          state.allGroups = [];
+          state.directories = [];
+          state.resultsMeta = null;
+          state.selectedFiles.clear();
+          rebuildIndexMaps();
+          $("resultsEmpty").classList.remove("hidden");
+          $("resultsContainer").classList.add("hidden");
+          $("liveResultsNotice").classList.add("hidden");
+          $("tabResultsBadge").classList.add("hidden");
+          updateSelectionBar();
+        }
         return;
       }
 
@@ -791,7 +839,15 @@
       state.resultsMeta = data;
       state.allGroups = data.groups || [];
       state.directories = data.directories || [];
-      state.page = 0;
+      if (!data.is_live) state.page = 0;
+
+      const notice = $("liveResultsNotice");
+      if (data.is_live) {
+        notice.textContent = t("res.liveNotice", { groups: state.allGroups.length });
+        notice.classList.remove("hidden");
+      } else {
+        notice.classList.add("hidden");
+      }
 
       const existing = new Set();
       state.allGroups.forEach((g) => g.files.forEach((f) => existing.add(f.path)));
@@ -924,6 +980,9 @@
     bar.classList.remove("hidden");
     $("selCount").textContent = String(sum.count);
     $("selFreed").textContent = sum.freedBytesHuman;
+    const isLive = !!(state.resultsMeta && state.resultsMeta.is_live);
+    $("btnDeleteSelected").disabled = isLive;
+    $("btnDeleteSelected").title = isLive ? t("res.liveDeleteBlocked") : "";
 
     const alertBtn = $("selAllCopiesAlert");
     if (sum.allCopiesGroups.length > 0) {
@@ -1016,7 +1075,8 @@
     const container = $("groupsList");
     const filtered = getFilteredGroups();
     const total = filtered.length;
-    const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+    const pageSize = state.pageSize === "all" ? Math.max(1, total) : Math.max(1, Number(state.pageSize) || 50);
+    const totalPages = Math.max(1, Math.ceil(total / pageSize));
     if (state.page >= totalPages) state.page = totalPages - 1;
 
     $("resultsCountLabel").textContent = t("res.showingGroups", {
@@ -1030,8 +1090,8 @@
       return;
     }
 
-    const start = state.page * PAGE_SIZE;
-    const slice = filtered.slice(start, start + PAGE_SIZE);
+    const start = state.page * pageSize;
+    const slice = filtered.slice(start, start + pageSize);
 
     container.innerHTML = slice
       .map((g) => {
@@ -1266,6 +1326,26 @@
     }
   }
 
+  async function downloadHistoryExport(includeDuplicates = false, jobId = null) {
+    try {
+      const res = await rpcCall("DuplicateFinder", "exportHistory", {
+        include_duplicates: !!includeDuplicates,
+        job_id: jobId || null,
+      });
+      const blob = new Blob([res.content || ""], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = res.filename || "omv-duplicatefinder-history.txt";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      showToast(err.message, "error", t("toast.historyExportError"));
+    }
+  }
+
   // ---------- History ----------
   async function loadHistory() {
     try {
@@ -1289,7 +1369,8 @@
               <td>
                 <div class="btn-group">
                   ${j.status === "completed" ? `<button class="btn btn-primary btn-xs" data-open-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.openBtn"))}</button>` : ""}
-                  ${j.status !== "running" ? `<button class="btn btn-danger-outline btn-xs" data-clear-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.removeBtn"))}</button>` : ""}
+                  ${j.status === "completed" ? `<button class="btn btn-secondary btn-xs" data-export-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.exportJobBtn"))}</button>` : ""}
+                  ${j.status !== "running" && j.status !== "paused" ? `<button class="btn btn-danger-outline btn-xs" data-clear-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.removeBtn"))}</button>` : ""}
                 </div>
               </td>
             </tr>`
@@ -1298,9 +1379,12 @@
 
         tbody.querySelectorAll("[data-open-job]").forEach((btn) => {
           btn.addEventListener("click", async () => {
-            await loadResults(btn.dataset.openJob);
+            await loadResults(btn.dataset.openJob, false);
             switchTab("results");
           });
+        });
+        tbody.querySelectorAll("[data-export-job]").forEach((btn) => {
+          btn.addEventListener("click", () => downloadHistoryExport(true, btn.dataset.exportJob));
         });
         tbody.querySelectorAll("[data-clear-job]").forEach((btn) => {
           btn.addEventListener("click", async () => {
@@ -1429,7 +1513,24 @@
     });
 
     $("btnStartScan").addEventListener("click", startScan);
+    $("btnPauseScan").addEventListener("click", pauseScan);
+    $("btnResumeScan").addEventListener("click", resumeScan);
     $("btnCancelScan").addEventListener("click", cancelScan);
+    $("chkLiveResults").checked = state.livePreviewEnabled;
+    $("chkLiveResults").addEventListener("change", async (e) => {
+      state.livePreviewEnabled = e.target.checked;
+      localStorage.setItem("omv_df_live_results", state.livePreviewEnabled ? "1" : "0");
+      if (state.livePreviewEnabled && state.lastStatus && (state.lastStatus.status === "running" || state.lastStatus.status === "paused")) {
+        await loadResults(state.lastStatus.job_id, true);
+      }
+    });
+    $("filterPageSize").value = state.pageSize;
+    $("filterPageSize").addEventListener("change", (e) => {
+      state.pageSize = e.target.value;
+      localStorage.setItem("omv_df_page_size", state.pageSize);
+      state.page = 0;
+      renderGroups();
+    });
     $("btnViewProgressResults").addEventListener("click", async () => {
       if (state.lastStatus && state.lastStatus.job_id) {
         await loadResults(state.lastStatus.job_id);
@@ -1518,22 +1619,8 @@
     $("btnConfirmDeleteExec").addEventListener("click", executeDeletion);
 
     $("btnRefreshHistory").addEventListener("click", loadHistory);
-    $("btnExportHistory").addEventListener("click", async () => {
-      try {
-        const res = await rpcCall("DuplicateFinder", "exportHistory", {});
-        const blob = new Blob([res.content || ""], { type: "text/plain;charset=utf-8" });
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = url;
-        a.download = res.filename || "omv-duplicatefinder-history.txt";
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        URL.revokeObjectURL(url);
-      } catch (err) {
-        showToast(err.message, "error", t("toast.historyExportError"));
-      }
-    });
+    $("btnExportHistory").addEventListener("click", () => downloadHistoryExport(false, null));
+    $("btnExportHistoryFull").addEventListener("click", () => downloadHistoryExport(true, null));
     $("btnClearAllHistory").addEventListener("click", async () => {
       if (!confirm(t("confirm.clearHistory"))) return;
       try {

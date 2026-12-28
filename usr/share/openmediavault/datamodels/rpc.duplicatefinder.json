@@ -204,6 +204,10 @@
         "include_all": {
           "type": "boolean",
           "required": false
+        },
+        "allow_live": {
+          "type": "boolean",
+          "required": false
         }
       }
     }

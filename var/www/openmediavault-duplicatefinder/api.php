@@ -44,6 +44,8 @@ $allowedMethods = [
     'getSharedFolders',
     'startScan',
     'getStatus',
+    'pauseScan',
+    'resumeScan',
     'cancelScan',
     'getResults',
     'getHistory',

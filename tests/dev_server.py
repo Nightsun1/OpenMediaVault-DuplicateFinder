@@ -116,6 +116,10 @@ def make_handler(state_dir: str, demo_locations: list):
                     resp = engine.start_scan(state_dir, params)
                 elif method == "getStatus":
                     resp = engine.get_status(state_dir, params.get("job_id"))
+                elif method == "pauseScan":
+                    resp = engine.pause_scan(state_dir, params.get("job_id"))
+                elif method == "resumeScan":
+                    resp = engine.resume_scan(state_dir, params.get("job_id"))
                 elif method == "cancelScan":
                     resp = engine.cancel_scan(state_dir, params.get("job_id"))
                 elif method == "getResults":
@@ -130,15 +134,27 @@ def make_handler(state_dir: str, demo_locations: list):
                         offset=int(params.get("offset", 0)),
                         limit=int(params.get("limit", 50)),
                         include_all=bool(params.get("include_all", False)),
+                        allow_live=bool(params.get("allow_live", False)),
                     )
                 elif method == "getHistory":
                     resp = engine.get_history(state_dir)
                 elif method == "clearAllHistory":
                     resp = engine.clear_all_history(state_dir)
                 elif method == "exportHistory":
+                    inc = bool(params.get("include_duplicates", False))
+                    jid = params.get("job_id") or None
+                    fname = (
+                        f"omv-duplicatefinder-duplicati-{jid}.txt"
+                        if jid
+                        else (
+                            "omv-duplicatefinder-cronologia-duplicati.txt"
+                            if inc
+                            else "omv-duplicatefinder-cronologia.txt"
+                        )
+                    )
                     resp = {
-                        "filename": "omv-duplicatefinder-cronologia.txt",
-                        "content": engine.export_history_text(state_dir),
+                        "filename": fname,
+                        "content": engine.export_history_text(state_dir, include_duplicates=inc, job_id=jid),
                     }
                 elif method == "getNotifications":
                     resp = engine.get_notifications(state_dir)

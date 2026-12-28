@@ -90,6 +90,9 @@ msgstr ""
 msgid "Export history to text file (.txt)"
 msgstr ""
 
+msgid "Export history with duplicate files (.txt)"
+msgstr ""
+
 msgid "Delete history entry"
 msgstr ""
 

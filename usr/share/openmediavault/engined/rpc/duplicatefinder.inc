@@ -1,6 +1,6 @@
 <?php
 /**
- * OpenMediaVault Duplicate Finder - RPC Service (v1.4.0)
+ * OpenMediaVault Duplicate Finder - RPC Service (v1.5.0)
  *
  * Copyright (C) 2026 Armando Novara
  * License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
@@ -41,6 +41,8 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('startScan');
         $this->registerMethod('getStatus');
         $this->registerMethod('getStatusText');
+        $this->registerMethod('pauseScan');
+        $this->registerMethod('resumeScan');
         $this->registerMethod('cancelScan');
         $this->registerMethod('getResults');
         $this->registerMethod('getHistory');
@@ -48,6 +50,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('clearAllHistory');
         $this->registerMethod('exportHistory');
         $this->registerMethod('downloadHistory');
+        $this->registerMethod('downloadHistoryWithDuplicates');
         $this->registerMethod('getNotifications');
         $this->registerMethod('dismissNotification');
         $this->registerMethod('deleteFiles');
@@ -498,7 +501,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $hostOnly = parse_url($directUrl, PHP_URL_HOST) ?: 'IP-OMV';
 
         $lines = [];
-        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.4.0) ===';
+        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.5.0) ===';
         $lines[] = 'Copyright (C) 2026 Armando Novara — Licenza Open Source GNU GPLv3';
         $lines[] = '';
         $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');
@@ -557,6 +560,36 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $lines[] = 'Apri l\'interfaccia completa per selezionare percorsi, scegliere l\'algoritmo,';
         $lines[] = 'monitorare il progresso live e gestire/eliminare i duplicati: /duplicatefinder/';
         return implode("\n", $lines);
+    }
+
+    /**
+     * Request pausing an active background scan.
+     */
+    public function pauseScan($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $this->validateMethodParams($params, 'rpc.duplicatefinder.cancelscan');
+
+        $args = ['pause'];
+        if (!empty($params['job_id'])) {
+            $args[] = '--job-id';
+            $args[] = $params['job_id'];
+        }
+        return $this->runEngine($args);
+    }
+
+    /**
+     * Resume a paused background scan.
+     */
+    public function resumeScan($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $this->validateMethodParams($params, 'rpc.duplicatefinder.cancelscan');
+
+        $args = ['resume'];
+        if (!empty($params['job_id'])) {
+            $args[] = '--job-id';
+            $args[] = $params['job_id'];
+        }
+        return $this->runEngine($args);
     }
 
     /**
@@ -638,7 +671,15 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
      */
     public function exportHistory($params, $context) {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
-        return $this->runEngine(['export-history']);
+        $args = ['export-history'];
+        if (!empty($params['include_duplicates'])) {
+            $args[] = '--include-duplicates';
+        }
+        if (!empty($params['job_id']) && is_string($params['job_id'])) {
+            $args[] = '--job-id';
+            $args[] = $params['job_id'];
+        }
+        return $this->runEngine($args);
     }
 
     /**
@@ -649,6 +690,20 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $res = $this->runEngine(['export-history']);
         return [
             'filename' => $res['filename'] ?? 'omv-duplicatefinder-cronologia.txt',
+            'content' => $res['content'] ?? '',
+            'contentType' => 'text/plain; charset=utf-8',
+            'unlink' => false,
+        ];
+    }
+
+    /**
+     * Download handler including duplicate file paths for OMV Workbench.
+     */
+    public function downloadHistoryWithDuplicates($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        $res = $this->runEngine(['export-history', '--include-duplicates']);
+        return [
+            'filename' => $res['filename'] ?? 'omv-duplicatefinder-cronologia-duplicati.txt',
             'content' => $res['content'] ?? '',
             'contentType' => 'text/plain; charset=utf-8',
             'unlink' => false,

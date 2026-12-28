@@ -88,6 +88,9 @@ msgstr "Einsparbarer Speicher"
 msgid "Export history to text file (.txt)"
 msgstr "Verlauf als Textdatei exportieren (.txt)"
 
+msgid "Export history with duplicate files (.txt)"
+msgstr "Verlauf mit doppelten Dateien exportieren (.txt)"
+
 msgid "Delete history entry"
 msgstr "Verlaufseintrag löschen"
 
