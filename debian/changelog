@@ -1,3 +1,10 @@
+openmediavault-duplicatefinder (1.6.0) stable; urgency=medium
+
+  * Added lightweight, browser-decoded file preview (images, video/audio with
+    HTTP 206 Range streaming, and 256 KB capped text preview) via preview.php
+  * Strict allowlist validation against scan results + HttpOnly SameSite=Strict
+    session cookie + XSS sandbox headers
+
 openmediavault-duplicatefinder (1.5.0) stable; urgency=medium
 
   * Added near-real-time live duplicate preview toggle in Results while a scan

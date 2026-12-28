@@ -7,6 +7,28 @@
     ? "/duplicatefinder/"
     : "/";
   const API_ENDPOINT = BASE_PATH + "api.php";
+  const PREVIEW_ENDPOINT = BASE_PATH + "preview.php";
+
+  const PREVIEW_EXTS = {
+    image: new Set(["jpg", "jpeg", "png", "gif", "webp", "bmp", "avif", "ico"]),
+    video: new Set(["mp4", "m4v", "webm", "ogv", "mov", "mkv", "avi"]),
+    audio: new Set(["mp3", "ogg", "wav", "flac", "m4a", "aac"]),
+    text: new Set([
+      "txt", "log", "md", "json", "xml", "yaml", "yml", "csv", "tsv", "ini",
+      "conf", "cfg", "env", "py", "js", "ts", "php", "html", "htm", "css",
+      "sh", "bash", "sql", "c", "cpp", "h", "java", "go", "rs", "svg",
+    ]),
+  };
+
+  function getPreviewKind(filename) {
+    const idx = (filename || "").lastIndexOf(".");
+    if (idx < 0) return null;
+    const ext = filename.slice(idx + 1).toLowerCase();
+    for (const [kind, set] of Object.entries(PREVIEW_EXTS)) {
+      if (set.has(ext)) return kind;
+    }
+    return null;
+  }
 
   const i18n = {
     manifest: { default: "en", languages: [] },
@@ -47,6 +69,7 @@
     dirBrowserParent: "",
     progressDismissedJobId: null,
     desktopNotifEnabled: localStorage.getItem("omv_df_desktop_notif") === "1",
+    previewFilePath: null,
   };
 
   function $(id) {
@@ -165,7 +188,7 @@
 
     if (!Object.keys(i18n.fallback).length) {
       try {
-        i18n.fallback = await fetchJsonQuiet(`${BASE_PATH}i18n/en.json?v=1.5.0`);
+        i18n.fallback = await fetchJsonQuiet(`${BASE_PATH}i18n/en.json?v=1.6.0`);
       } catch {
         i18n.fallback = {};
       }
@@ -175,7 +198,7 @@
       i18n.dict = i18n.fallback;
     } else {
       try {
-        i18n.dict = await fetchJsonQuiet(`${BASE_PATH}i18n/${encodeURIComponent(code)}.json?v=1.5.0`);
+        i18n.dict = await fetchJsonQuiet(`${BASE_PATH}i18n/${encodeURIComponent(code)}.json?v=1.6.0`);
       } catch {
         i18n.dict = i18n.fallback;
       }
@@ -185,7 +208,7 @@
 
   async function initI18n() {
     try {
-      i18n.manifest = await fetchJsonQuiet(`${BASE_PATH}i18n/languages.json?v=1.5.0`);
+      i18n.manifest = await fetchJsonQuiet(`${BASE_PATH}i18n/languages.json?v=1.6.0`);
     } catch {
       i18n.manifest = {
         default: "en",
@@ -1100,6 +1123,7 @@
           .map((f) => {
             const isChecked = state.selectedFiles.has(f.path);
             const dirCount = countDupFilesInDirectory(f.directory, false);
+            const pKind = getPreviewKind(f.name);
             return `
               <div class="file-row ${isChecked ? "selected-row" : ""}">
                 <input type="checkbox" data-file-check="${escapeHtml(f.path)}" ${isChecked ? "checked" : ""}>
@@ -1112,6 +1136,7 @@
                 </div>
                 <div class="file-date">${escapeHtml(formatDate(f.mtime_iso))}</div>
                 <div class="file-actions">
+                  ${pKind ? `<button type="button" class="btn btn-secondary btn-xs" data-preview-file="${escapeHtml(f.path)}">${escapeHtml(t("preview.btn"))}</button>` : ""}
                   <button type="button" class="btn btn-secondary btn-xs" data-select-dir="${escapeHtml(f.directory)}" title="${escapeHtml(t("res.selectInDirTip", { count: dirCount }))}">
                     ${escapeHtml(t("res.selectInDirBtn", { count: dirCount }))}
                   </button>
@@ -1159,6 +1184,9 @@
 
     container.querySelectorAll("[data-select-dir]").forEach((btn) => {
       btn.addEventListener("click", () => selectFilesInDirectory(btn.dataset.selectDir, false, true));
+    });
+    container.querySelectorAll("[data-preview-file]").forEach((btn) => {
+      btn.addEventListener("click", () => openFilePreview(btn.dataset.previewFile));
     });
 
     container.querySelectorAll("[data-group-keep-one]").forEach((btn) => {
@@ -1323,6 +1351,119 @@
       showToast(err.message, "error", t("toast.delErrorTitle"));
     } finally {
       execBtn.disabled = false;
+    }
+  }
+
+  // ---------- Lightweight File Preview ----------
+  function buildPreviewUrl(filePath, mode) {
+    const qs = new URLSearchParams({
+      job_id: state.currentJobId || "",
+      path: filePath,
+      mode: mode,
+    });
+    return `${PREVIEW_ENDPOINT}?${qs.toString()}`;
+  }
+
+  function updatePreviewSelectButton() {
+    if (!state.previewFilePath) return;
+    const isSel = state.selectedFiles.has(state.previewFilePath);
+    const btn = $("btnPreviewToggleSelect");
+    btn.textContent = isSel ? t("preview.deselectFile") : t("preview.selectFile");
+    btn.className = isSel ? "btn btn-danger-outline" : "btn btn-secondary";
+  }
+
+  function closeFilePreview() {
+    const stage = $("previewStage");
+    stage.querySelectorAll("video, audio").forEach((el) => {
+      try {
+        el.pause();
+        el.removeAttribute("src");
+        el.load();
+      } catch {
+        // ignore
+      }
+    });
+    stage.innerHTML = "";
+    state.previewFilePath = null;
+    closeModal("modalPreview");
+  }
+
+  async function openFilePreview(filePath) {
+    const f = state.fileByPath.get(filePath);
+    if (!f || !state.currentJobId) return;
+    const kind = getPreviewKind(f.name);
+    if (!kind) return;
+
+    state.previewFilePath = filePath;
+    $("previewModalTitle").textContent = `${t("preview.title")}: ${f.name}`;
+    $("previewFilePath").textContent = f.path;
+    $("previewFileSize").textContent = f.size_human || formatBytes(f.size);
+    $("btnPreviewDownload").href = buildPreviewUrl(filePath, "download");
+    $("previewError").classList.add("hidden");
+    updatePreviewSelectButton();
+
+    const stage = $("previewStage");
+    stage.innerHTML = `<div class="empty-inline">${escapeHtml(t("preview.loading"))}</div>`;
+    openModal("modalPreview");
+
+    if (kind === "text") {
+      try {
+        const headers = {};
+        if (state.dfToken) headers["X-DF-TOKEN"] = state.dfToken;
+        const res = await fetch(buildPreviewUrl(filePath, "text"), {
+          credentials: "same-origin",
+          headers,
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+        const pre = document.createElement("pre");
+        pre.className = "preview-text";
+        pre.textContent = data.text || "";
+        stage.innerHTML = "";
+        stage.appendChild(pre);
+        if (data.truncated) {
+          $("previewError").textContent = t("preview.truncated", { bytes: formatBytes(data.preview_bytes) });
+          $("previewError").classList.remove("hidden");
+        }
+      } catch (err) {
+        stage.innerHTML = "";
+        $("previewError").textContent = err.message;
+        $("previewError").classList.remove("hidden");
+      }
+      return;
+    }
+
+    const mediaUrl = buildPreviewUrl(filePath, "media");
+    stage.innerHTML = "";
+    if (kind === "image") {
+      const img = document.createElement("img");
+      img.alt = f.name;
+      img.src = mediaUrl;
+      img.onerror = () => {
+        $("previewError").textContent = t("preview.loadError");
+        $("previewError").classList.remove("hidden");
+      };
+      stage.appendChild(img);
+    } else if (kind === "video") {
+      const vid = document.createElement("video");
+      vid.controls = true;
+      vid.preload = "metadata";
+      vid.src = mediaUrl;
+      vid.onerror = () => {
+        $("previewError").textContent = t("preview.codecError");
+        $("previewError").classList.remove("hidden");
+      };
+      stage.appendChild(vid);
+    } else if (kind === "audio") {
+      const aud = document.createElement("audio");
+      aud.controls = true;
+      aud.preload = "metadata";
+      aud.src = mediaUrl;
+      aud.onerror = () => {
+        $("previewError").textContent = t("preview.codecError");
+        $("previewError").classList.remove("hidden");
+      };
+      stage.appendChild(aud);
     }
   }
 
@@ -1617,6 +1758,20 @@
       openDeleteModal();
     });
     $("btnConfirmDeleteExec").addEventListener("click", executeDeletion);
+
+    $("btnClosePreview").addEventListener("click", closeFilePreview);
+    $("btnClosePreviewFooter").addEventListener("click", closeFilePreview);
+    $("btnPreviewToggleSelect").addEventListener("click", () => {
+      if (!state.previewFilePath) return;
+      if (state.selectedFiles.has(state.previewFilePath)) {
+        state.selectedFiles.delete(state.previewFilePath);
+      } else {
+        state.selectedFiles.add(state.previewFilePath);
+      }
+      updatePreviewSelectButton();
+      renderGroups();
+      updateSelectionBar();
+    });
 
     $("btnRefreshHistory").addEventListener("click", loadHistory);
     $("btnExportHistory").addEventListener("click", () => downloadHistoryExport(false, null));

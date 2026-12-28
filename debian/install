@@ -18,6 +18,7 @@ var/www/openmediavault-duplicatefinder/styles.css var/www/openmediavault-duplica
 var/www/openmediavault-duplicatefinder/app.js var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/api.php var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/export.php var/www/openmediavault-duplicatefinder/
+var/www/openmediavault-duplicatefinder/preview.php var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/i18n/languages.json var/www/openmediavault-duplicatefinder/i18n/
 var/www/openmediavault-duplicatefinder/i18n/en.json var/www/openmediavault-duplicatefinder/i18n/
 var/www/openmediavault-duplicatefinder/i18n/it.json var/www/openmediavault-duplicatefinder/i18n/

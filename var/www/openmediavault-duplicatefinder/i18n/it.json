@@ -1,7 +1,7 @@
 {
   "app.title": "Ricerca Duplicati",
-  "app.pageTitle": "Ricerca Duplicati v1.5.0 — OpenMediaVault",
-  "app.subtitle": "OpenMediaVault Plugin • v1.5.0",
+  "app.pageTitle": "Ricerca Duplicati v1.6.0 — OpenMediaVault",
+  "app.subtitle": "OpenMediaVault Plugin • v1.6.0",
   "nav.backOmv": "Torna a OpenMediaVault",
   "nav.langAuto": "Auto (OMV / Browser)",
   "nav.langSelectTitle": "Lingua interfaccia",
@@ -277,5 +277,15 @@
   "toast.notifDisabled": "Notifiche desktop disabilitate.",
   "toast.notifDenied": "Permesso notifiche desktop negato.",
   "confirm.removeJob": "Rimuovere questa scansione e i relativi risultati?",
-  "confirm.clearHistory": "Eliminare tutta la cronologia delle scansioni e il registro eliminazioni?"
+  "confirm.clearHistory": "Eliminare tutta la cronologia delle scansioni e il registro eliminazioni?",
+  "preview.btn": "Anteprima",
+  "preview.title": "Anteprima",
+  "preview.loading": "Caricamento anteprima…",
+  "preview.truncated": "File di grandi dimensioni: visualizzati solo i primi {bytes}.",
+  "preview.loadError": "Impossibile caricare l'anteprima (formato non supportato o permessi insufficienti sul file).",
+  "preview.codecError": "Il browser non supporta nativamente questo codec video/audio. Usa Scarica per aprirlo localmente.",
+  "preview.selectFile": "Seleziona per eliminazione",
+  "preview.deselectFile": "Deseleziona file",
+  "preview.downloadBtn": "Scarica",
+  "preview.close": "Chiudi"
 }

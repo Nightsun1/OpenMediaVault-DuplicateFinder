@@ -103,6 +103,22 @@ server {
         fastcgi_pass unix:${PHP_SOCK};
     }
 
+    location = /preview.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/preview.php;
+        fastcgi_buffering off;
+        fastcgi_read_timeout 180s;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
+    location = /duplicatefinder/preview.php {
+        include fastcgi_params;
+        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/preview.php;
+        fastcgi_buffering off;
+        fastcgi_read_timeout 180s;
+        fastcgi_pass unix:${PHP_SOCK};
+    }
+
     location = /rpc.php {
         include fastcgi_params;
         fastcgi_param SCRIPT_FILENAME /var/www/openmediavault/rpc.php;

@@ -12,7 +12,7 @@ filesystem browsing, and server-validated safe file deletion.
 
 from __future__ import annotations
 
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.6.0"
 APP_AUTHOR = "Armando Novara"
 APP_LICENSE = "GNU GPLv3"
 
@@ -2086,6 +2086,42 @@ def auth_set_password(state_dir: str, payload: Dict[str, Any]) -> Dict[str, Any]
     return {"ok": True, "username": data.get("username", "admin"), "must_change_password": False}
 
 
+def validate_preview_path(state_dir: str, job_id: str, target_path: str) -> Dict[str, Any]:
+    """Verify that target_path belongs to job_id's duplicate results (allowlist)."""
+    if not job_id or not target_path:
+        raise ValueError("Parametri job_id e path obbligatori.")
+    jp = job_paths(state_dir, job_id)
+    data = read_json(jp["results"]) or read_json(jp["live_results"])
+    if not data:
+        raise FileNotFoundError(f"Risultati non trovati per il job {job_id}")
+
+    norm_target = os.path.normpath(target_path)
+    matched_entry = None
+    for g in data.get("groups", []):
+        for f in g.get("files", []):
+            if os.path.normpath(f.get("path", "")) == norm_target:
+                matched_entry = f
+                break
+        if matched_entry:
+            break
+
+    if not matched_entry:
+        raise PermissionError("Percorso non autorizzato: il file non appartiene ai risultati della scansione.")
+
+    st = os.lstat(norm_target)
+    if stat.S_ISLNK(st.st_mode):
+        raise PermissionError("Anteprima rifiutata per collegamenti simbolici.")
+    if not stat.S_ISREG(st.st_mode):
+        raise PermissionError("Il percorso non è un file regolare.")
+
+    return {
+        "allowed": True,
+        "path": norm_target,
+        "name": matched_entry.get("name") or os.path.basename(norm_target),
+        "size": st.st_size,
+    }
+
+
 def read_stdin_json() -> Dict[str, Any]:
     raw = sys.stdin.read().strip()
     if not raw:
@@ -2148,6 +2184,7 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     sub.add_parser("auth-logout")
     sub.add_parser("auth-reset")
     sub.add_parser("auth-set-password")
+    sub.add_parser("validate-preview")
 
     args = parser.parse_args(argv)
     try:
@@ -2226,6 +2263,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
             out = auth_reset_default(args.state_dir)
         elif args.cmd == "auth-set-password":
             out = auth_set_password(args.state_dir, read_stdin_json())
+        elif args.cmd == "validate-preview":
+            p = read_stdin_json()
+            out = validate_preview_path(args.state_dir, str(p.get("job_id", "")), str(p.get("path", "")))
         else:
             raise ValueError(f"Comando sconosciuto: {args.cmd}")
 

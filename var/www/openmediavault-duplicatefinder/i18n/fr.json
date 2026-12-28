@@ -1,7 +1,7 @@
 {
   "app.title": "Recherche de doublons",
-  "app.pageTitle": "Recherche de doublons v1.5.0 — OpenMediaVault",
-  "app.subtitle": "Plugin OpenMediaVault • v1.5.0",
+  "app.pageTitle": "Recherche de doublons v1.6.0 — OpenMediaVault",
+  "app.subtitle": "Plugin OpenMediaVault • v1.6.0",
   "nav.backOmv": "Retour à OpenMediaVault",
   "nav.langAuto": "Auto (OMV / Navigateur)",
   "nav.langSelectTitle": "Langue de l'interface",
@@ -277,5 +277,15 @@
   "toast.notifDisabled": "Notifications de bureau désactivées.",
   "toast.notifDenied": "Autorisation de notification de bureau refusée.",
   "confirm.removeJob": "Supprimer cette analyse et ses résultats enregistrés ?",
-  "confirm.clearHistory": "Effacer tout l'historique des analyses et les journaux de suppression ?"
+  "confirm.clearHistory": "Effacer tout l'historique des analyses et les journaux de suppression ?",
+  "preview.btn": "Aperçu",
+  "preview.title": "Aperçu",
+  "preview.loading": "Chargement de l'aperçu…",
+  "preview.truncated": "Fichier volumineux : seuls les premiers {bytes} sont affichés.",
+  "preview.loadError": "Impossible de charger l'aperçu (format non pris en charge ou permissions insuffisantes).",
+  "preview.codecError": "Votre navigateur ne lit pas ce codec nativement. Utilisez Télécharger pour l'ouvrir localement.",
+  "preview.selectFile": "Sélectionner pour suppression",
+  "preview.deselectFile": "Désélectionner le fichier",
+  "preview.downloadBtn": "Télécharger",
+  "preview.close": "Fermer"
 }

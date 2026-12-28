@@ -1,6 +1,6 @@
 <?php
 /**
- * OpenMediaVault Duplicate Finder - RPC Service (v1.5.0)
+ * OpenMediaVault Duplicate Finder - RPC Service (v1.6.0)
  *
  * Copyright (C) 2026 Armando Novara
  * License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
@@ -55,6 +55,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $this->registerMethod('dismissNotification');
         $this->registerMethod('deleteFiles');
         $this->registerMethod('clearJob');
+        $this->registerMethod('validatePreviewPath');
     }
 
     /**
@@ -276,6 +277,20 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
                 . "    location = /duplicatefinder/export.php {\n"
                 . "        include fastcgi_params;\n"
                 . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/export.php;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location = /preview.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/preview.php;\n"
+                . "        fastcgi_buffering off;\n"
+                . "        fastcgi_read_timeout 180s;\n"
+                . "        fastcgi_pass unix:{$sock};\n"
+                . "    }\n\n"
+                . "    location = /duplicatefinder/preview.php {\n"
+                . "        include fastcgi_params;\n"
+                . "        fastcgi_param SCRIPT_FILENAME /var/www/openmediavault-duplicatefinder/preview.php;\n"
+                . "        fastcgi_buffering off;\n"
+                . "        fastcgi_read_timeout 180s;\n"
                 . "        fastcgi_pass unix:{$sock};\n"
                 . "    }\n\n"
                 . "    location = /rpc.php {\n"
@@ -501,7 +516,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $hostOnly = parse_url($directUrl, PHP_URL_HOST) ?: 'IP-OMV';
 
         $lines = [];
-        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.5.0) ===';
+        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.6.0) ===';
         $lines[] = 'Copyright (C) 2026 Armando Novara — Licenza Open Source GNU GPLv3';
         $lines[] = '';
         $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');
@@ -790,6 +805,17 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
     public function authResetDefault($params, $context) {
         $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
         return $this->runEngine(['auth-reset']);
+    }
+
+    /**
+     * Validate that a file path belongs to a scan job for safe preview streaming.
+     */
+    public function validatePreviewPath($params, $context) {
+        $this->validateMethodContext($context, ['role' => OMV_ROLE_ADMINISTRATOR]);
+        return $this->runEngine(['validate-preview'], [
+            'job_id' => (string)($params['job_id'] ?? ''),
+            'path' => (string)($params['path'] ?? ''),
+        ]);
     }
 
     /**

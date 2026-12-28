@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Duplicate Finder v1.5.0 — OpenMediaVault</title>
-  <link rel="stylesheet" href="styles.css?v=1.5.0">
+  <title>Duplicate Finder v1.6.0 — OpenMediaVault</title>
+  <link rel="stylesheet" href="styles.css?v=1.6.0">
 </head>
 <body>
   <div class="app-shell">
@@ -18,7 +18,7 @@
           <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" class="brand-icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
           <div>
             <h1 data-i18n="app.title">Duplicate Finder</h1>
-            <span class="subtitle" data-i18n="app.subtitle">OpenMediaVault Plugin • v1.5.0</span>
+            <span class="subtitle" data-i18n="app.subtitle">OpenMediaVault Plugin • v1.6.0</span>
           </div>
         </div>
       </div>
@@ -546,7 +546,7 @@
         </label>
         <button class="btn btn-primary btn-block" type="submit" data-i18n="login.submit">Sign in</button>
         <div class="login-legal muted small">
-          openmediavault-duplicatefinder <strong>v1.5.0</strong> • © 2026 <strong>Armando Novara</strong> • Open Source (GNU GPLv3)
+          openmediavault-duplicatefinder <strong>v1.6.0</strong> • © 2026 <strong>Armando Novara</strong> • Open Source (GNU GPLv3)
         </div>
       </form>
     </div>
@@ -594,7 +594,7 @@
       <div class="modal-body">
         <div class="del-summary-box">
           <div><span data-i18n="about.program">Program:</span> <strong>openmediavault-duplicatefinder</strong></div>
-          <div><span data-i18n="about.version">Version:</span> <strong>1.5.0</strong></div>
+          <div><span data-i18n="about.version">Version:</span> <strong>1.6.0</strong></div>
         </div>
         <p>
           <strong data-i18n="about.ipTitle">Intellectual Property & Copyright:</strong><br>
@@ -614,11 +614,36 @@
     </div>
   </div>
 
+  <!-- MODAL: File Preview (Image / Video / Audio / Text) -->
+  <div id="modalPreview" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="previewModalTitle">Preview</h3>
+        <button id="btnClosePreview" class="btn-icon" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="del-summary-box">
+          <div class="mono-cell" id="previewFilePath"></div>
+          <div><strong id="previewFileSize"></strong></div>
+        </div>
+        <div id="previewStage" class="preview-stage"></div>
+        <div id="previewError" class="inline-alert warning hidden"></div>
+      </div>
+      <div class="modal-footer preview-footer">
+        <button id="btnPreviewToggleSelect" class="btn btn-secondary" type="button">Select for deletion</button>
+        <div class="btn-group">
+          <a id="btnPreviewDownload" class="btn btn-secondary" href="#" target="_blank" rel="noopener" data-i18n="preview.downloadBtn">Download</a>
+          <button id="btnClosePreviewFooter" class="btn btn-primary" type="button" data-i18n="preview.close">Close</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div id="toastStack" class="toast-stack"></div>
 
   <footer class="app-footer">
-    <span><strong>openmediavault-duplicatefinder</strong> v1.5.0</span>
+    <span><strong>openmediavault-duplicatefinder</strong> v1.6.0</span>
     <span class="sep">•</span>
     <span><span data-i18n="footer.copyright">Intellectual Property & Copyright © 2026</span> <strong>Armando Novara</strong></span>
     <span class="sep">•</span>
@@ -626,6 +651,6 @@
     <button id="btnOpenAboutFooter" class="btn-link" type="button" data-i18n="footer.details">License details</button>
   </footer>
 
-  <script src="app.js?v=1.5.0"></script>
+  <script src="app.js?v=1.6.0"></script>
 </body>
 </html>

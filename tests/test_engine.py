@@ -266,6 +266,20 @@ class DuplicateEngineTests(unittest.TestCase):
         self.assertTrue(login2["authenticated"])
         self.assertFalse(login2["must_change_password"])
 
+    def test_validate_preview_path_allowlist(self) -> None:
+        st = self._run_sync("sha256", {"min_size": 1})
+        res = engine.get_results(self.state_dir, job_id=st["job_id"], include_all=True)
+        dup_path = res["groups"][0]["files"][0]["path"]
+
+        info = engine.validate_preview_path(self.state_dir, st["job_id"], dup_path)
+        self.assertTrue(info["allowed"])
+        self.assertEqual(info["path"], dup_path)
+
+        outside = self.tmp / "secret_outside.txt"
+        outside.write_bytes(b"NOPE")
+        with self.assertRaises(PermissionError):
+            engine.validate_preview_path(self.state_dir, st["job_id"], str(outside))
+
     def test_list_directories(self) -> None:
         out = engine.list_directories(str(self.tmp))
         names = [d["name"] for d in out["directories"]]

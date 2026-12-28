@@ -75,6 +75,14 @@ try {
 
     if ($method === 'authLogin') {
         $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogin', $params, $adminContext, $rpcMode);
+        if (!empty($resp['token'])) {
+            setcookie('omv_df_token', $resp['token'], [
+                'expires' => time() + 86400,
+                'path' => '/',
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        }
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }
@@ -96,6 +104,12 @@ try {
 
     if ($method === 'authLogout') {
         $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authLogout', ['token' => $token], $adminContext, $rpcMode);
+        setcookie('omv_df_token', '', [
+            'expires' => time() - 3600,
+            'path' => '/',
+            'httponly' => true,
+            'samesite' => 'Strict',
+        ]);
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }

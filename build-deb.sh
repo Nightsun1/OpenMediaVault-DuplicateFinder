@@ -2,7 +2,7 @@
 set -e
 
 PKG_NAME="openmediavault-duplicatefinder"
-PKG_VER="1.5.0"
+PKG_VER="1.6.0"
 OUT_DEB="${PKG_NAME}_${PKG_VER}_all.deb"
 
 echo "=== Build pacchetto ${OUT_DEB} ==="

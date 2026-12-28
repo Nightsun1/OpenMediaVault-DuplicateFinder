@@ -872,6 +872,51 @@ html[data-theme="dark"] .topbar {
   font-size: 11.5px;
 }
 
+/* File Preview Modal */
+.preview-stage {
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 200px;
+  max-height: 62vh;
+  overflow: auto;
+}
+.preview-stage img {
+  max-width: 100%;
+  max-height: 58vh;
+  object-fit: contain;
+  border-radius: 4px;
+}
+.preview-stage video {
+  width: 100%;
+  max-height: 58vh;
+  background: #000;
+  border-radius: 4px;
+}
+.preview-stage audio {
+  width: 100%;
+  max-width: 520px;
+}
+.preview-text {
+  width: 100%;
+  margin: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  text-align: left;
+}
+.preview-footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
 @media (max-width: 720px) {
   .file-row { grid-template-columns: auto 1fr; }
   .file-date { grid-column: 2; }

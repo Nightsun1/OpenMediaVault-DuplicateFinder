@@ -1,7 +1,7 @@
 {
   "app.title": "Duplikatsuche",
-  "app.pageTitle": "Duplikatsuche v1.5.0 — OpenMediaVault",
-  "app.subtitle": "OpenMediaVault Plugin • v1.5.0",
+  "app.pageTitle": "Duplikatsuche v1.6.0 — OpenMediaVault",
+  "app.subtitle": "OpenMediaVault Plugin • v1.6.0",
   "nav.backOmv": "Zurück zu OpenMediaVault",
   "nav.langAuto": "Auto (OMV / Browser)",
   "nav.langSelectTitle": "Sprache der Oberfläche",
@@ -277,5 +277,15 @@
   "toast.notifDisabled": "Desktop-Benachrichtigungen deaktiviert.",
   "toast.notifDenied": "Berechtigung für Desktop-Benachrichtigungen verweigert.",
   "confirm.removeJob": "Diesen Scan und seine gespeicherten Ergebnisse entfernen?",
-  "confirm.clearHistory": "Gesamten Scan-Verlauf und Löschprotokolle löschen?"
+  "confirm.clearHistory": "Gesamten Scan-Verlauf und Löschprotokolle löschen?",
+  "preview.btn": "Vorschau",
+  "preview.title": "Vorschau",
+  "preview.loading": "Vorschau wird geladen…",
+  "preview.truncated": "Große Datei: nur die ersten {bytes} werden angezeigt.",
+  "preview.loadError": "Vorschau konnte nicht geladen werden (nicht unterstütztes Format oder unzureichende Dateiberechtigungen).",
+  "preview.codecError": "Ihr Browser unterstützt dieses Video-/Audioformat nicht nativ. Verwenden Sie Herunterladen.",
+  "preview.selectFile": "Zum Löschen auswählen",
+  "preview.deselectFile": "Datei abwählen",
+  "preview.downloadBtn": "Herunterladen",
+  "preview.close": "Schließen"
 }

@@ -1,7 +1,7 @@
 {
   "app.title": "Duplicate Finder",
-  "app.pageTitle": "Duplicate Finder v1.5.0 — OpenMediaVault",
-  "app.subtitle": "OpenMediaVault Plugin • v1.5.0",
+  "app.pageTitle": "Duplicate Finder v1.6.0 — OpenMediaVault",
+  "app.subtitle": "OpenMediaVault Plugin • v1.6.0",
   "nav.backOmv": "Back to OpenMediaVault",
   "nav.langAuto": "Auto (OMV / Browser)",
   "nav.langSelectTitle": "Interface language",
@@ -277,5 +277,15 @@
   "toast.notifDisabled": "Desktop notifications disabled.",
   "toast.notifDenied": "Desktop notification permission denied.",
   "confirm.removeJob": "Remove this scan and its saved results?",
-  "confirm.clearHistory": "Clear all scan history and deletion logs?"
+  "confirm.clearHistory": "Clear all scan history and deletion logs?",
+  "preview.btn": "Preview",
+  "preview.title": "Preview",
+  "preview.loading": "Loading preview…",
+  "preview.truncated": "Large file: showing only the first {bytes}.",
+  "preview.loadError": "Unable to load preview (unsupported format or insufficient filesystem permissions).",
+  "preview.codecError": "Your browser cannot play this video/audio format natively. Use Download to open it locally.",
+  "preview.selectFile": "Select for deletion",
+  "preview.deselectFile": "Deselect file",
+  "preview.downloadBtn": "Download",
+  "preview.close": "Close"
 }
