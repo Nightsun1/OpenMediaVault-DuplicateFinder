@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Ricerca Duplicati — OpenMediaVault</title>
-  <link rel="stylesheet" href="styles.css?v=1.2.4">
+  <title>Ricerca Duplicati v1.3.0 — OpenMediaVault</title>
+  <link rel="stylesheet" href="styles.css?v=1.3.0">
 </head>
 <body>
   <div class="app-shell">
@@ -18,7 +18,7 @@
           <svg viewBox="0 0 24 24" width="24" height="24" fill="currentColor" class="brand-icon"><path d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"/></svg>
           <div>
             <h1>Ricerca Duplicati</h1>
-            <span class="subtitle">OpenMediaVault Plugin</span>
+            <span class="subtitle">OpenMediaVault Plugin • v1.3.0</span>
           </div>
         </div>
       </div>
@@ -54,6 +54,9 @@
         </button>
         <button id="btnLogout" class="btn-icon hidden" type="button" title="Esci">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M17 7l-1.41 1.41L18.17 11H8v2h10.17l-2.58 2.58L17 17l5-5zM4 5h8V3H4c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h8v-2H4V5z"/></svg>
+        </button>
+        <button id="btnAboutOpenSource" class="btn-icon" type="button" title="Informazioni, Versione e Licenza Open Source">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm0 18c-4.41 0-8-3.59-8-8s3.59-8 8-8 8 3.59 8 8-3.59 8-8 8z"/></svg>
         </button>
         <button id="btnThemeToggle" class="btn-icon" type="button" title="Cambia tema chiaro/scuro">
           <svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor"><path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/></svg>
@@ -525,6 +528,9 @@
           <input id="loginPass" type="password" class="input" autocomplete="current-password" required>
         </label>
         <button class="btn btn-primary btn-block" type="submit">Accedi</button>
+        <div class="login-legal muted small">
+          openmediavault-duplicatefinder <strong>v1.3.0</strong> • © 2026 <strong>Armando Novara</strong> • Open Source (GNU GPLv3)
+        </div>
       </form>
     </div>
   </div>
@@ -561,9 +567,48 @@
     </div>
   </div>
 
+  <!-- MODAL: About & Open Source License -->
+  <div id="modalAbout" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>Informazioni e Licenza Open Source</h3>
+        <button class="btn-icon" data-close-modal="modalAbout" type="button">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="del-summary-box">
+          <div><span>Programma:</span> <strong>openmediavault-duplicatefinder</strong></div>
+          <div><span>Versione:</span> <strong>1.3.0</strong></div>
+        </div>
+        <p>
+          <strong>Proprietà intellettuale e Copyright:</strong><br>
+          Copyright &copy; 2026 <strong>Armando Novara</strong>. Tutti i diritti riservati secondo i termini della licenza open source.
+        </p>
+        <p>
+          <strong>Distribuzione Open Source (GNU GPLv3+):</strong><br>
+          Questo software è distribuito liberamente secondo i termini della <strong>GNU General Public License v3.0 o successiva</strong>. È consentito eseguire, studiare, modificare e ridistribuire il codice sorgente mantenendo le note di copyright originali di <strong>Armando Novara</strong> e la medesima licenza libera.
+        </p>
+        <p class="muted small">
+          Il programma viene fornito "così com'è" ("AS IS"), senza alcuna garanzia implicita o esplicita.
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-primary" data-close-modal="modalAbout" type="button">Chiudi</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Toast Notifications -->
   <div id="toastStack" class="toast-stack"></div>
 
-  <script src="app.js?v=1.2.4"></script>
+  <footer class="app-footer">
+    <span><strong>openmediavault-duplicatefinder</strong> v1.3.0</span>
+    <span class="sep">•</span>
+    <span>Proprietà intellettuale e Copyright &copy; 2026 <strong>Armando Novara</strong></span>
+    <span class="sep">•</span>
+    <span>Distribuzione Open Source <strong>GNU GPLv3+</strong></span>
+    <button id="btnOpenAboutFooter" class="btn-link" type="button">Dettagli licenza</button>
+  </footer>
+
+  <script src="app.js?v=1.3.0"></script>
 </body>
 </html>

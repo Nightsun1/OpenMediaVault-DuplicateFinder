@@ -2,7 +2,7 @@
 set -e
 
 PKG_NAME="openmediavault-duplicatefinder"
-PKG_VER="1.2.5"
+PKG_VER="1.3.0"
 OUT_DEB="${PKG_NAME}_${PKG_VER}_all.deb"
 
 echo "=== Build pacchetto ${OUT_DEB} ==="
@@ -25,7 +25,7 @@ Section: utils
 Priority: optional
 Architecture: all
 Depends: openmediavault (>= 6.0), python3 (>= 3.9), nginx
-Maintainer: OpenMediaVault Duplicate Finder Developer <dev@example.com>
+Maintainer: Armando Novara <armando.novara@localhost>
 Description: OpenMediaVault plugin for finding and removing duplicate files
  Multi-algorithm background duplicate file scanner integrated into OpenMediaVault
  Workbench with progress tracking, completion notifications, manual and

@@ -1,11 +1,12 @@
 <?php
 /**
- * OpenMediaVault Duplicate Finder - RPC Service
+ * OpenMediaVault Duplicate Finder - RPC Service (v1.3.0)
+ *
+ * Copyright (C) 2026 Armando Novara
+ * License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
  *
  * Exposes the DuplicateFinder RPC service to OpenMediaVault Workbench
  * and the integrated web UI under /duplicatefinder/.
- *
- * License: GPLv3
  */
 
 class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
@@ -497,7 +498,8 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $hostOnly = parse_url($directUrl, PHP_URL_HOST) ?: 'IP-OMV';
 
         $lines = [];
-        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati ===';
+        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.3.0) ===';
+        $lines[] = 'Copyright (C) 2026 Armando Novara — Licenza Open Source GNU GPLv3';
         $lines[] = '';
         $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');
         $lines[] = sprintf('Porta dedicata    : %d (%s)', $port, strtoupper($proto));

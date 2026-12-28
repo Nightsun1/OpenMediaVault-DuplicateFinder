@@ -78,7 +78,7 @@ Copia la cartella `openmediavault-duplicatefinder` sul tuo server OpenMediaVault
 cd openmediavault-duplicatefinder
 chmod +x build-deb.sh
 ./build-deb.sh
-sudo dpkg -i openmediavault-duplicatefinder_1.2.5_all.deb
+sudo dpkg -i openmediavault-duplicatefinder_1.3.0_all.deb
 sudo apt-get install -f
 ```
 
@@ -110,3 +110,9 @@ python3 tests/dev_server.py --port 8089
 ```
 
 Apri quindi `http://127.0.0.1:8089/duplicatefinder/`.
+
+## Proprietà intellettuale, Copyright e Licenza Open Source
+
+- **Autore e Proprietà Intellettuale**: Armando Novara
+- **Copyright**: © 2026 Armando Novara
+- **Licenza**: Distribuito come software Open Source sotto licenza **GNU General Public License v3.0 o successiva (GPLv3+)** — vedi [LICENSE](LICENSE).

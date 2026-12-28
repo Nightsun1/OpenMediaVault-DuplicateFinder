@@ -1,6 +1,8 @@
 <?php
 /**
- * Dedicated API bridge for OpenMediaVault Duplicate Finder Web UI.
+ * Dedicated API bridge for OpenMediaVault Duplicate Finder Web UI (v1.3.0).
+ * Copyright (C) 2026 Armando Novara — License: GNU GPLv3+
+ *
  * Enforces DuplicateFinder user/password authentication & first-login
  * forced password change, then delegates authorized calls to omv-engined.
  */

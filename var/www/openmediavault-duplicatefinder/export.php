@@ -1,6 +1,8 @@
 <?php
 /**
- * Export scan & deletion history as a downloadable UTF-8 text file.
+ * Export scan & deletion history as a downloadable UTF-8 text file (v1.3.0).
+ * Copyright (C) 2026 Armando Novara — License: GNU GPLv3+
+ *
  * Runs behind OMV PHP-FPM and verifies an active OMV authenticated session.
  */
 require_once("openmediavault/env.inc");

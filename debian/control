@@ -1,7 +1,7 @@
 Source: openmediavault-duplicatefinder
 Section: utils
 Priority: optional
-Maintainer: OpenMediaVault Duplicate Finder Developer <dev@example.com>
+Maintainer: Armando Novara <armando.novara@localhost>
 Build-Depends: debhelper-compat (= 13)
 Standards-Version: 4.6.2
 Rules-Requires-Root: no

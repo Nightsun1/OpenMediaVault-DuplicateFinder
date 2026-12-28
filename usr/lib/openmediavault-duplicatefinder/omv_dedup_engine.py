@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """OpenMediaVault Duplicate Finder - Backend Engine.
 
+Copyright (C) 2026 Armando Novara
+License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
+
 Zero external dependencies (Python 3.9+ stdlib only).
 Supports multiple duplicate detection algorithms, detached background scanning
 with accurate byte-weighted progress tracking, cancellation, notifications,
@@ -8,6 +11,10 @@ filesystem browsing, and server-validated safe file deletion.
 """
 
 from __future__ import annotations
+
+APP_VERSION = "1.3.0"
+APP_AUTHOR = "Armando Novara"
+APP_LICENSE = "GNU GPLv3"
 
 import argparse
 import base64
@@ -1918,6 +1925,7 @@ def read_stdin_json() -> Dict[str, Any]:
 
 def main(argv: Optional[Sequence[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="OMV Duplicate Finder Engine")
+    parser.add_argument("--version", action="version", version=f"openmediavault-duplicatefinder {APP_VERSION}")
     parser.add_argument("--state-dir", default=DEFAULT_STATE_DIR)
     sub = parser.add_subparsers(dest="cmd", required=True)
 

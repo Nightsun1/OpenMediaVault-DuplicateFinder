@@ -4,7 +4,7 @@
   const PAGE_SIZE = 40;
   const POLL_RUNNING_MS = 1000;
   const POLL_IDLE_MS = 6000;
-  const BASE_TITLE = "Ricerca Duplicati — OpenMediaVault";
+  const BASE_TITLE = "Ricerca Duplicati v1.3.0 — OpenMediaVault";
 
   const API_ENDPOINT = window.location.pathname.startsWith("/duplicatefinder")
     ? "/duplicatefinder/api.php"
@@ -1174,6 +1174,8 @@
 
   // ---------- Event Binding ----------
   function bindEvents() {
+    $("btnAboutOpenSource").addEventListener("click", () => openModal("modalAbout"));
+    $("btnOpenAboutFooter").addEventListener("click", () => openModal("modalAbout"));
     $("btnThemeToggle").addEventListener("click", toggleTheme);
 
     $("btnBrowserNotif").addEventListener("click", async () => {
