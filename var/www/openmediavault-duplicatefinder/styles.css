@@ -125,6 +125,21 @@ html[data-theme="dark"] .topbar {
   transition: background 0.15s;
 }
 .btn-icon:hover { background: rgba(255,255,255,0.14); }
+.lang-select {
+  background: rgba(255,255,255,0.15);
+  color: #fff;
+  border: 1px solid rgba(255,255,255,0.3);
+  border-radius: var(--radius-sm);
+  padding: 5px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+}
+.lang-select option {
+  background: var(--surface);
+  color: var(--text);
+}
 .modal-header .btn-icon {
   font-size: 24px;
   color: var(--text-muted);

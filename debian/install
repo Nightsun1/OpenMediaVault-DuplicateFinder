@@ -18,3 +18,12 @@ var/www/openmediavault-duplicatefinder/styles.css var/www/openmediavault-duplica
 var/www/openmediavault-duplicatefinder/app.js var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/api.php var/www/openmediavault-duplicatefinder/
 var/www/openmediavault-duplicatefinder/export.php var/www/openmediavault-duplicatefinder/
+var/www/openmediavault-duplicatefinder/i18n/languages.json var/www/openmediavault-duplicatefinder/i18n/
+var/www/openmediavault-duplicatefinder/i18n/en.json var/www/openmediavault-duplicatefinder/i18n/
+var/www/openmediavault-duplicatefinder/i18n/it.json var/www/openmediavault-duplicatefinder/i18n/
+var/www/openmediavault-duplicatefinder/i18n/de.json var/www/openmediavault-duplicatefinder/i18n/
+var/www/openmediavault-duplicatefinder/i18n/fr.json var/www/openmediavault-duplicatefinder/i18n/
+usr/share/openmediavault/locale/openmediavault-duplicatefinder.pot usr/share/openmediavault/locale/
+usr/share/openmediavault/locale/it_IT/openmediavault-duplicatefinder.po usr/share/openmediavault/locale/it_IT/
+usr/share/openmediavault/locale/de_DE/openmediavault-duplicatefinder.po usr/share/openmediavault/locale/de_DE/
+usr/share/openmediavault/locale/fr_FR/openmediavault-duplicatefinder.po usr/share/openmediavault/locale/fr_FR/

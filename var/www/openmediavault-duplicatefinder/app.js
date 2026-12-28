@@ -4,11 +4,18 @@
   const PAGE_SIZE = 40;
   const POLL_RUNNING_MS = 1000;
   const POLL_IDLE_MS = 6000;
-  const BASE_TITLE = "Ricerca Duplicati v1.3.0 — OpenMediaVault";
+  const BASE_PATH = window.location.pathname.startsWith("/duplicatefinder")
+    ? "/duplicatefinder/"
+    : "/";
+  const API_ENDPOINT = BASE_PATH + "api.php";
 
-  const API_ENDPOINT = window.location.pathname.startsWith("/duplicatefinder")
-    ? "/duplicatefinder/api.php"
-    : "/api.php";
+  const i18n = {
+    manifest: { default: "en", languages: [] },
+    activeCode: "en",
+    activeBcp47: "en-GB",
+    fallback: {},
+    dict: {},
+  };
 
   const state = {
     serviceEnabled: true,
@@ -22,12 +29,12 @@
     currentJobId: null,
     lastStatus: null,
     pollTimer: null,
-    allGroups: [],         // Full group list for accurate selection/space/all-copies tracking
+    allGroups: [],
     directories: [],
     resultsMeta: null,
-    selectedFiles: new Set(), // Normalized file paths checked for deletion
-    fileByPath: new Map(),    // path -> file entry
-    groupByPath: new Map(),   // path -> group object
+    selectedFiles: new Set(),
+    fileByPath: new Map(),
+    groupByPath: new Map(),
     page: 0,
     filterSearch: "",
     filterDirectory: "",
@@ -40,7 +47,6 @@
     desktopNotifEnabled: localStorage.getItem("omv_df_desktop_notif") === "1",
   };
 
-  // ---------- Helpers ----------
   function $(id) {
     return document.getElementById(id);
   }
@@ -54,6 +60,154 @@
       .replace(/'/g, "&#39;");
   }
 
+  // ---------- External i18n Engine (OMV-compatible) ----------
+  function t(key, vars = null) {
+    let text = i18n.dict[key];
+    if (text === undefined) text = i18n.fallback[key];
+    if (text === undefined) text = key;
+    if (vars && typeof text === "string") {
+      for (const [k, v] of Object.entries(vars)) {
+        text = text.split(`{${k}}`).join(String(v ?? ""));
+      }
+    }
+    return text;
+  }
+
+  function matchLanguageCode(rawLocale, languages) {
+    if (!rawLocale || typeof rawLocale !== "string") return null;
+    const norm = rawLocale.trim().replace("-", "_");
+    const lower = norm.toLowerCase();
+    const short = lower.split("_")[0];
+    for (const lang of languages) {
+      if (lang.code.toLowerCase() === lower || lang.code.toLowerCase() === short) {
+        return lang.code;
+      }
+      if (Array.isArray(lang.omvLocales)) {
+        for (const ol of lang.omvLocales) {
+          if (ol.toLowerCase() === lower || ol.toLowerCase() === short) {
+            return lang.code;
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  function resolvePreferredLanguage(manifest) {
+    const languages = manifest.languages || [];
+    const override = localStorage.getItem("omv_df_lang");
+    if (override && override !== "auto") {
+      const matched = matchLanguageCode(override, languages);
+      if (matched) return matched;
+    }
+
+    // 1. Check OpenMediaVault's own localStorage locale keys
+    const omvCandidates = [
+      localStorage.getItem("locale"),
+      localStorage.getItem("language"),
+      localStorage.getItem("omv_locale"),
+    ];
+    for (const cand of omvCandidates) {
+      const matched = matchLanguageCode(cand, languages);
+      if (matched) return matched;
+    }
+
+    // 2. Fallback to browser navigator.languages / navigator.language
+    const navList = Array.isArray(navigator.languages) && navigator.languages.length
+      ? navigator.languages
+      : [navigator.language];
+    for (const nav of navList) {
+      const matched = matchLanguageCode(nav, languages);
+      if (matched) return matched;
+    }
+
+    return manifest.default || "en";
+  }
+
+  async function fetchJsonQuiet(url) {
+    const res = await fetch(url, { cache: "no-store" });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return res.json();
+  }
+
+  function applyDomTranslations() {
+    document.documentElement.lang = i18n.activeCode;
+    document.title = t("app.pageTitle");
+
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll("[data-i18n-placeholder]").forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll("[data-i18n-title]").forEach((el) => {
+      el.title = t(el.dataset.i18nTitle);
+    });
+
+    // Re-render dynamic views if already loaded
+    if (state.algorithms.length) renderAlgorithms();
+    renderSelectedPaths();
+    if (state.lastStatus) renderProgress(state.lastStatus);
+    if (state.resultsMeta) {
+      populateDirectoryFilter();
+      renderResultsHeader();
+      renderGroups();
+      updateSelectionBar();
+    }
+  }
+
+  async function loadLanguagePack(code) {
+    const langMeta = (i18n.manifest.languages || []).find((l) => l.code === code);
+    i18n.activeCode = code;
+    i18n.activeBcp47 = (langMeta && langMeta.bcp47) || code;
+
+    if (!Object.keys(i18n.fallback).length) {
+      try {
+        i18n.fallback = await fetchJsonQuiet(`${BASE_PATH}i18n/en.json?v=1.4.0`);
+      } catch {
+        i18n.fallback = {};
+      }
+    }
+
+    if (code === "en") {
+      i18n.dict = i18n.fallback;
+    } else {
+      try {
+        i18n.dict = await fetchJsonQuiet(`${BASE_PATH}i18n/${encodeURIComponent(code)}.json?v=1.4.0`);
+      } catch {
+        i18n.dict = i18n.fallback;
+      }
+    }
+    applyDomTranslations();
+  }
+
+  async function initI18n() {
+    try {
+      i18n.manifest = await fetchJsonQuiet(`${BASE_PATH}i18n/languages.json?v=1.4.0`);
+    } catch {
+      i18n.manifest = {
+        default: "en",
+        languages: [{ code: "en", name: "English", bcp47: "en-GB", omvLocales: ["en"] }],
+      };
+    }
+
+    const sel = $("langSelect");
+    const savedChoice = localStorage.getItem("omv_df_lang") || "auto";
+    sel.innerHTML = `<option value="auto">${escapeHtml(t("nav.langAuto"))}</option>` +
+      (i18n.manifest.languages || [])
+        .map((l) => `<option value="${escapeHtml(l.code)}">${escapeHtml(l.name)}</option>`)
+        .join("");
+    sel.value = savedChoice;
+
+    const targetCode = resolvePreferredLanguage(i18n.manifest);
+    await loadLanguagePack(targetCode);
+
+    // Update "Auto" option label in active language
+    const autoOpt = sel.querySelector('option[value="auto"]');
+    if (autoOpt) autoOpt.textContent = t("nav.langAuto");
+  }
+
+  // ---------- Helpers ----------
   function formatBytes(bytes) {
     let val = Math.max(0, Number(bytes) || 0);
     const units = ["B", "KB", "MB", "GB", "TB", "PB"];
@@ -81,7 +235,7 @@
     if (!isoStr) return "—";
     try {
       const d = new Date(isoStr);
-      return d.toLocaleString("it-IT", {
+      return d.toLocaleString(i18n.activeBcp47 || undefined, {
         year: "numeric", month: "2-digit", day: "2-digit",
         hour: "2-digit", minute: "2-digit",
       });
@@ -91,13 +245,25 @@
   }
 
   function statusLabel(st) {
-    switch (st) {
-      case "running": return "In corso";
-      case "completed": return "Completata";
-      case "cancelled": return "Annullata";
-      case "error": return "Errore";
-      default: return "In attesa";
-    }
+    return t(`status.${st || "idle"}`);
+  }
+
+  function algoName(algoId, fallbackName = "") {
+    const key = `algo.${algoId}.name`;
+    const tr = t(key);
+    return tr !== key ? tr : (fallbackName || algoId);
+  }
+
+  function algoDesc(algoId, fallbackDesc = "") {
+    const key = `algo.${algoId}.desc`;
+    const tr = t(key);
+    return tr !== key ? tr : fallbackDesc;
+  }
+
+  function algoSpeed(algoId, fallbackSpeed = "") {
+    const key = `algo.${algoId}.speed`;
+    const tr = t(key);
+    return tr !== key ? tr : fallbackSpeed;
   }
 
   function showToast(message, level = "info", title = "") {
@@ -142,24 +308,24 @@
     try {
       json = await res.json();
     } catch {
-      throw new Error(`Risposta non valida dal server (HTTP ${res.status})`);
+      throw new Error(`Invalid server response (HTTP ${res.status})`);
     }
 
     if (res.status === 401 || (json && json.error && json.error.code === 401)) {
       if (method !== "authLogin" && method !== "authStatus") {
         state.dfToken = "";
         localStorage.removeItem("omv_df_token");
-        updateAuthHeaderButtons(false);
+        updateAuthHeaderButtons(false, false);
         openModal("modalLogin");
       }
-      throw new Error((json && json.error && json.error.message) || "Autenticazione richiesta.");
+      throw new Error((json && json.error && json.error.message) || "Authentication required.");
     }
     if (res.status === 403 && json && json.error && json.error.code === 4031) {
       openChangePasswordModal(true);
       throw new Error(json.error.message);
     }
     if (!res.ok || (json && json.error)) {
-      const msg = (json && json.error && json.error.message) || `Errore API (HTTP ${res.status})`;
+      const msg = (json && json.error && json.error.message) || `API Error (HTTP ${res.status})`;
       throw new Error(msg);
     }
     return json.response;
@@ -177,7 +343,7 @@
 
   function openChangePasswordModal(forced) {
     state.mustChangePassword = !!forced;
-    $("cpModalTitle").textContent = forced ? "Cambio Password Obbligatorio" : "Cambia Password";
+    $("cpModalTitle").textContent = forced ? t("cp.titleForced") : t("cp.titleNormal");
     $("cpForcedNotice").classList.toggle("hidden", !forced);
     $("btnCloseChangePass").classList.toggle("hidden", !!forced);
     $("btnCancelChangePass").classList.toggle("hidden", !!forced);
@@ -228,27 +394,22 @@
   function renderAlgorithms() {
     const grid = $("algorithmGrid");
     if (!state.algorithms.length) {
-      grid.innerHTML = `<div class="empty-inline">Nessun algoritmo disponibile.</div>`;
+      grid.innerHTML = `<div class="empty-inline">${escapeHtml(t("scan.noAlgos"))}</div>`;
       return;
     }
     grid.innerHTML = state.algorithms
       .map((algo) => {
         const selected = algo.id === state.selectedAlgorithm;
-        const riskLabel = {
-          none: "Sicuro 100%",
-          low: "Legacy",
-          medium: "Euristico",
-          high: "Solo nome/size",
-        }[algo.risk] || algo.risk;
+        const riskLabel = t(`risk.${algo.risk}`);
         return `
           <div class="algo-card ${selected ? "selected" : ""}" data-algo-id="${escapeHtml(algo.id)}">
             <div class="algo-top">
-              <strong>${escapeHtml(algo.name)}</strong>
-              ${algo.recommended ? `<span class="pill pill-rec">Consigliato</span>` : ""}
+              <strong>${escapeHtml(algoName(algo.id, algo.name))}</strong>
+              ${algo.recommended ? `<span class="pill pill-rec">${escapeHtml(t("scan.recommended"))}</span>` : ""}
             </div>
-            <p class="algo-desc">${escapeHtml(algo.description)}</p>
+            <p class="algo-desc">${escapeHtml(algoDesc(algo.id, algo.description))}</p>
             <div class="algo-meta">
-              <span class="pill">Velocità: ${escapeHtml(algo.speed)}</span>
+              <span class="pill">${escapeHtml(t("scan.speedLabel", { speed: algoSpeed(algo.id, algo.speed) }))}</span>
               <span class="pill pill-risk-${escapeHtml(algo.risk)}">${escapeHtml(riskLabel)}</span>
             </div>
           </div>
@@ -268,7 +429,7 @@
     const p = (rawPath || "").trim().replace(/[\\/]+$/, (m) => (rawPath.trim().length <= 3 ? m : ""));
     if (!p) return;
     if (state.selectedPaths.includes(p)) {
-      showToast("Questo percorso è già nella lista.", "warning");
+      showToast(t("toast.pathExists"), "warning");
       return;
     }
     state.selectedPaths.push(p);
@@ -287,9 +448,9 @@
     const overlapBox = $("overlapWarning");
 
     if (!state.selectedPaths.length) {
-      list.innerHTML = `<div class="empty-inline">Nessun percorso selezionato. Aggiungi almeno una directory.</div>`;
+      list.innerHTML = `<div class="empty-inline">${escapeHtml(t("scan.noPaths"))}</div>`;
       btnStart.disabled = true;
-      hint.textContent = "Seleziona almeno una directory per iniziare.";
+      hint.textContent = state.serviceEnabled ? t("scan.readyHintEmpty") : t("scan.readyHintDisabled");
       overlapBox.classList.add("hidden");
       return;
     }
@@ -299,7 +460,7 @@
         (p) => `
         <div class="path-item">
           <span>${escapeHtml(p)}</span>
-          <button type="button" data-remove-path="${escapeHtml(p)}" title="Rimuovi percorso">&times;</button>
+          <button type="button" data-remove-path="${escapeHtml(p)}">&times;</button>
         </div>`
       )
       .join("");
@@ -308,7 +469,6 @@
       btn.addEventListener("click", () => removePath(btn.dataset.removePath));
     });
 
-    // Check parent/child overlap
     const overlaps = [];
     for (let i = 0; i < state.selectedPaths.length; i++) {
       for (let j = 0; j < state.selectedPaths.length; j++) {
@@ -318,12 +478,12 @@
         const sep = a.includes("\\") ? "\\" : "/";
         const prefix = a.endsWith(sep) ? a : a + sep;
         if (b.startsWith(prefix)) {
-          overlaps.push(`${b} è già contenuto in ${a}`);
+          overlaps.push(t("scan.overlapDetail", { child: b, parent: a }));
         }
       }
     }
     if (overlaps.length) {
-      overlapBox.textContent = `Nota: ${overlaps[0]}. Il motore evita comunque di indicizzare due volte lo stesso file.`;
+      overlapBox.textContent = t("scan.overlapNote", { msg: overlaps[0] });
       overlapBox.classList.remove("hidden");
     } else {
       overlapBox.classList.add("hidden");
@@ -332,11 +492,11 @@
     const isRunning = state.lastStatus && state.lastStatus.status === "running";
     btnStart.disabled = !state.serviceEnabled || !!isRunning;
     if (!state.serviceEnabled) {
-      hint.textContent = "Servizio disabilitato nelle impostazioni di OpenMediaVault.";
+      hint.textContent = t("scan.readyHintDisabled");
     } else if (isRunning) {
-      hint.textContent = "Scansione già in esecuzione in background.";
+      hint.textContent = t("scan.readyHintRunning");
     } else {
-      hint.textContent = `${state.selectedPaths.length} percorsi pronti per la scansione.`;
+      hint.textContent = t("scan.readyHintCount", { count: state.selectedPaths.length });
     }
   }
 
@@ -390,9 +550,9 @@
 
       const listEl = $("dirBrowserList");
       if (data.error) {
-        listEl.innerHTML = `<div class="empty-inline">Errore: ${escapeHtml(data.error)}</div>`;
+        listEl.innerHTML = `<div class="empty-inline">${escapeHtml(data.error)}</div>`;
       } else if (!data.directories || !data.directories.length) {
-        listEl.innerHTML = `<div class="empty-inline">Nessuna sottodirectory trovata.</div>`;
+        listEl.innerHTML = `<div class="empty-inline">${escapeHtml(t("dirBrowser.noSubdirs"))}</div>`;
       } else {
         listEl.innerHTML = data.directories
           .map(
@@ -402,7 +562,7 @@
                 <span>📁</span>
                 <span>${escapeHtml(d.name)}${d.is_symlink ? " (symlink)" : ""}</span>
               </div>
-              <button type="button" class="btn btn-secondary btn-xs" data-pick-dir="${escapeHtml(d.path)}">Aggiungi</button>
+              <button type="button" class="btn btn-secondary btn-xs" data-pick-dir="${escapeHtml(d.path)}">${escapeHtml(t("dirBrowser.addBtn"))}</button>
             </div>`
           )
           .join("");
@@ -412,12 +572,12 @@
         listEl.querySelectorAll("[data-pick-dir]").forEach((btn) => {
           btn.addEventListener("click", () => {
             addPath(btn.dataset.pickDir);
-            showToast(`Percorso aggiunto: ${btn.dataset.pickDir}`, "success");
+            showToast(t("toast.pathAdded", { path: btn.dataset.pickDir }), "success");
           });
         });
       }
     } catch (err) {
-      showToast(err.message, "error", "Errore lettura directory");
+      showToast(err.message, "error", t("toast.dirError"));
     }
   }
 
@@ -452,10 +612,10 @@
       state.lastStatus = st;
       renderProgress(st);
       renderSelectedPaths();
-      showToast("La ricerca dei duplicati è partita in background.", "info", "Scansione avviata");
+      showToast(t("toast.scanStartedMsg"), "info", t("toast.scanStartedTitle"));
       schedulePoll(POLL_RUNNING_MS);
     } catch (err) {
-      showToast(err.message, "error", "Impossibile avviare la scansione");
+      showToast(err.message, "error", t("toast.scanStartError"));
     }
   }
 
@@ -463,7 +623,7 @@
     if (!state.lastStatus || !state.lastStatus.job_id) return;
     try {
       await rpcCall("DuplicateFinder", "cancelScan", { job_id: state.lastStatus.job_id });
-      showToast("Richiesta di annullamento inviata…", "warning");
+      showToast(t("toast.cancelSent"), "warning");
       schedulePoll(500);
     } catch (err) {
       showToast(err.message, "error");
@@ -483,17 +643,19 @@
       renderProgress(st);
       renderSelectedPaths();
 
-      // Detect transition running -> completed/cancelled/error
       if (prev && prev.status === "running" && st.status !== "running") {
         if (st.status === "completed") {
           await loadResults(st.job_id);
-          const msg = `Trovati ${st.groups_found || 0} gruppi duplicati (${st.wasted_bytes_human || "0 B"} recuperabili).`;
-          showToast(msg, "success", "Ricerca duplicati completata");
-          sendDesktopNotification("Ricerca duplicati completata", msg);
+          const msg = t("toast.scanCompletedMsg", {
+            groups: st.groups_found || 0,
+            bytes: st.wasted_bytes_human || "0 B",
+          });
+          showToast(msg, "success", t("toast.scanCompletedTitle"));
+          sendDesktopNotification(t("toast.scanCompletedTitle"), msg);
         } else if (st.status === "cancelled") {
-          showToast("La scansione è stata annullata.", "warning");
+          showToast(t("toast.scanCancelled"), "warning");
         } else if (st.status === "error") {
-          showToast(st.phase_label || "Errore durante la scansione.", "error", "Errore scansione");
+          showToast(st.phase_label || t("status.error"), "error", t("toast.scanErrorTitle"));
         }
       }
 
@@ -507,11 +669,12 @@
   function renderProgress(st) {
     const card = $("progressCard");
     const pill = $("bgStatusPill");
+    const baseTitle = t("app.pageTitle");
 
     if (!st || !st.job_id || st.status === "idle") {
       card.classList.add("hidden");
       pill.classList.add("hidden");
-      document.title = BASE_TITLE;
+      document.title = baseTitle;
       return;
     }
 
@@ -520,11 +683,11 @@
 
     if (isRunning) {
       pill.classList.remove("hidden");
-      $("bgStatusPillText").textContent = `Scansione: ${pct.toFixed(1)}%`;
-      document.title = `(${pct.toFixed(0)}%) ${BASE_TITLE}`;
+      $("bgStatusPillText").textContent = t("bg.pill", { percent: pct.toFixed(1) });
+      document.title = `(${pct.toFixed(0)}%) ${baseTitle}`;
     } else {
       pill.classList.add("hidden");
-      document.title = st.status === "completed" ? `✓ ${BASE_TITLE}` : BASE_TITLE;
+      document.title = st.status === "completed" ? `✓ ${baseTitle}` : baseTitle;
     }
 
     if (!isRunning && state.progressDismissedJobId === st.job_id) {
@@ -537,20 +700,22 @@
     badge.className = `status-chip status-${st.status}`;
     badge.textContent = statusLabel(st.status);
 
-    $("progressTitle").textContent =
-      isRunning
-        ? `Ricerca duplicati in corso (${st.algorithm_name || st.algorithm})`
-        : `${statusLabel(st.status)} — ${st.algorithm_name || st.algorithm}`;
+    const aName = algoName(st.algorithm, st.algorithm_name || st.algorithm);
+    $("progressTitle").textContent = isRunning
+      ? t("prog.titleRunning", { algo: aName })
+      : t("prog.titleDone", { status: statusLabel(st.status), algo: aName });
     $("progressPhaseLabel").textContent = st.phase_label || "";
     $("progressPercent").textContent = `${pct.toFixed(1)}%`;
     $("progressBar").style.width = `${pct}%`;
-    $("progFilesScanned").textContent = Number(st.files_scanned || 0).toLocaleString("it-IT");
-    $("progCandidates").textContent = Number(st.candidates || 0).toLocaleString("it-IT");
+    $("progFilesScanned").textContent = Number(st.files_scanned || 0).toLocaleString(i18n.activeBcp47);
+    $("progCandidates").textContent = Number(st.candidates || 0).toLocaleString(i18n.activeBcp47);
     $("progSpeed").textContent = st.speed_bps > 0 ? `${formatBytes(st.speed_bps)}/s` : "—";
     $("progEta").textContent = isRunning ? formatEta(st.eta_seconds) : "—";
-    $("progGroups").textContent = Number(st.groups_found || 0).toLocaleString("it-IT");
+    $("progGroups").textContent = Number(st.groups_found || 0).toLocaleString(i18n.activeBcp47);
     $("progWasted").textContent = st.wasted_bytes_human || formatBytes(st.wasted_bytes || 0);
-    $("progCurrentFile").textContent = isRunning && st.current_file ? `File: ${st.current_file}` : "";
+    $("progCurrentFile").textContent = isRunning && st.current_file
+      ? t("prog.currentFile", { path: st.current_file })
+      : "";
 
     $("btnCancelScan").classList.toggle("hidden", !isRunning);
     $("btnViewProgressResults").classList.toggle("hidden", st.status !== "completed");
@@ -582,7 +747,7 @@
 
       const listEl = $("notifList");
       if (!items.length) {
-        listEl.innerHTML = `<div class="empty-inline">Nessuna notifica.</div>`;
+        listEl.innerHTML = `<div class="empty-inline">${escapeHtml(t("notif.empty"))}</div>`;
       } else {
         listEl.innerHTML = items
           .slice(0, 20)
@@ -628,7 +793,6 @@
       state.directories = data.directories || [];
       state.page = 0;
 
-      // Remove selections that no longer exist
       const existing = new Set();
       state.allGroups.forEach((g) => g.files.forEach((f) => existing.add(f.path)));
       for (const p of Array.from(state.selectedFiles)) {
@@ -647,7 +811,7 @@
       badge.textContent = String(state.allGroups.length);
       badge.classList.toggle("hidden", state.allGroups.length === 0);
     } catch (err) {
-      showToast(err.message, "error", "Errore caricamento risultati");
+      showToast(err.message, "error", t("toast.resultsErrorTitle"));
     }
   }
 
@@ -665,11 +829,11 @@
   function populateDirectoryFilter() {
     const sel = $("filterDirectory");
     const prev = sel.value;
-    sel.innerHTML = `<option value="">Tutte le directory (${state.directories.length})</option>` +
+    sel.innerHTML = `<option value="">${escapeHtml(t("res.allDirs", { count: state.directories.length }))}</option>` +
       state.directories
         .map(
           (d) =>
-            `<option value="${escapeHtml(d.directory)}">${escapeHtml(d.directory)} (${d.file_count} file, ${escapeHtml(d.total_bytes_human)})</option>`
+            `<option value="${escapeHtml(d.directory)}">${escapeHtml(d.directory)} (${d.file_count}, ${escapeHtml(d.total_bytes_human)})</option>`
         )
         .join("");
     if (state.directories.some((d) => d.directory === prev)) {
@@ -684,17 +848,17 @@
     const meta = state.resultsMeta;
     if (!meta) return;
     const sum = meta.summary || { groups_found: 0, duplicate_files_found: 0, wasted_bytes_human: "0 B" };
-    $("kpiGroups").textContent = Number(sum.groups_found || 0).toLocaleString("it-IT");
-    $("kpiFiles").textContent = Number(sum.duplicate_files_found || 0).toLocaleString("it-IT");
+    $("kpiGroups").textContent = Number(sum.groups_found || 0).toLocaleString(i18n.activeBcp47);
+    $("kpiFiles").textContent = Number(sum.duplicate_files_found || 0).toLocaleString(i18n.activeBcp47);
     $("kpiWasted").textContent = sum.wasted_bytes_human || "0 B";
-    $("kpiAlgo").textContent = meta.algorithm_name || meta.algorithm || "—";
+    $("kpiAlgo").textContent = algoName(meta.algorithm, meta.algorithm_name || meta.algorithm || "—");
 
     const riskBanner = $("algoRiskBanner");
     if (meta.algorithm_risk === "medium") {
-      riskBanner.textContent = "Attenzione: questa scansione ha usato solo hash parziale (inizio/centro/fine). Verifica i file prima di eliminare tutte le copie.";
+      riskBanner.textContent = t("res.riskMedium");
       riskBanner.classList.remove("hidden");
     } else if (meta.algorithm_risk === "high") {
-      riskBanner.textContent = "Attenzione: questa scansione confronta SOLO nome e dimensione, senza leggere il contenuto dei file. Possibili falsi positivi!";
+      riskBanner.textContent = t("res.riskHigh");
       riskBanner.classList.remove("hidden");
     } else {
       riskBanner.classList.add("hidden");
@@ -719,7 +883,6 @@
     let hasHardlinks = false;
     const allCopiesGroups = [];
 
-    // Estimate freed bytes accounting for hardlinks sharing inode_id
     for (const g of state.allGroups) {
       const stats = getGroupSelectionStats(g);
       if (stats.selectedCount === 0) continue;
@@ -765,8 +928,11 @@
     const alertBtn = $("selAllCopiesAlert");
     if (sum.allCopiesGroups.length > 0) {
       alertBtn.classList.remove("hidden");
-      $("selAllCopiesAlertText").textContent =
-        `Attenzione: ${sum.allCopiesGroups.length} ${sum.allCopiesGroups.length === 1 ? "gruppo ha" : "gruppi hanno"} TUTTE le copie selezionate!`;
+      const noun = sum.allCopiesGroups.length === 1 ? t("sel.groupSingular") : t("sel.groupPlural");
+      $("selAllCopiesAlertText").textContent = t("sel.allCopiesAlert", {
+        count: sum.allCopiesGroups.length,
+        noun,
+      });
     } else {
       alertBtn.classList.add("hidden");
     }
@@ -834,15 +1000,15 @@
     if (select) {
       if (sum.allCopiesGroups.length > 0) {
         showToast(
-          `Selezionati ${changed} file in "${dir}". ATTENZIONE: in ${sum.allCopiesGroups.length} gruppi sono ora selezionate TUTTE le copie!`,
+          t("toast.selDirRisk", { count: changed, dir, groups: sum.allCopiesGroups.length }),
           "warning",
-          "Verifica copie selezionate"
+          t("toast.selDirRiskTitle")
         );
       } else {
-        showToast(`Selezionati ${changed} file nella directory.`, "info");
+        showToast(t("toast.selDirOk", { count: changed }), "info");
       }
     } else {
-      showToast(`Deselezionati ${changed} file dalla directory.`, "info");
+      showToast(t("toast.deselDirOk", { count: changed }), "info");
     }
   }
 
@@ -853,10 +1019,13 @@
     const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
     if (state.page >= totalPages) state.page = totalPages - 1;
 
-    $("resultsCountLabel").textContent = `${total} gruppi visualizzati (di ${state.allGroups.length})`;
+    $("resultsCountLabel").textContent = t("res.showingGroups", {
+      shown: total,
+      total: state.allGroups.length,
+    });
 
     if (!total) {
-      container.innerHTML = `<div class="card empty-inline">Nessun gruppo corrisponde ai filtri attuali.</div>`;
+      container.innerHTML = `<div class="card empty-inline">${escapeHtml(t("res.noFilterMatch"))}</div>`;
       $("resultsPagination").classList.add("hidden");
       return;
     }
@@ -877,14 +1046,14 @@
                 <div class="file-info">
                   <div class="file-name">
                     ${escapeHtml(f.name)}
-                    ${f.is_hardlink_in_group ? `<span class="pill pill-risk-medium" title="Condivide lo stesso inode con un altro file del gruppo">Hardlink</span>` : ""}
+                    ${f.is_hardlink_in_group ? `<span class="pill pill-risk-medium" title="${escapeHtml(t("res.hardlinkTip"))}">${escapeHtml(t("res.hardlinkBadge"))}</span>` : ""}
                   </div>
                   <div class="file-dir">${escapeHtml(f.directory)}</div>
                 </div>
                 <div class="file-date">${escapeHtml(formatDate(f.mtime_iso))}</div>
                 <div class="file-actions">
-                  <button type="button" class="btn btn-secondary btn-xs" data-select-dir="${escapeHtml(f.directory)}" title="Seleziona tutti i ${dirCount} file duplicati presenti in questa directory">
-                    Seleziona files in questa directory (${dirCount})
+                  <button type="button" class="btn btn-secondary btn-xs" data-select-dir="${escapeHtml(f.directory)}" title="${escapeHtml(t("res.selectInDirTip", { count: dirCount }))}">
+                    ${escapeHtml(t("res.selectInDirBtn", { count: dirCount }))}
                   </button>
                 </div>
               </div>
@@ -896,20 +1065,20 @@
           <div class="group-card ${gStats.allSelected ? "at-risk" : ""}">
             <div class="group-header">
               <div class="group-meta">
-                <span class="group-title">${escapeHtml(g.size_human)} × ${g.count} copie</span>
-                <span class="pill">Recuperabili: ${escapeHtml(g.wasted_bytes_human)}</span>
+                <span class="group-title">${escapeHtml(t("res.groupCopies", { size: g.size_human, count: g.count }))}</span>
+                <span class="pill">${escapeHtml(t("res.groupReclaimable", { bytes: g.wasted_bytes_human }))}</span>
                 ${
                   gStats.allSelected
-                    ? `<span class="pill pill-risk-high">⚠ TUTTE le copie selezionate!</span>`
+                    ? `<span class="pill pill-risk-high">${escapeHtml(t("res.groupAllSelected"))}</span>`
                     : gStats.selectedCount > 0
-                      ? `<span class="pill pill-risk-none">${gStats.selectedCount}/${g.count} sel. (sicuro)</span>`
+                      ? `<span class="pill pill-risk-none">${escapeHtml(t("res.groupSafeSelected", { sel: gStats.selectedCount, total: g.count }))}</span>`
                       : ""
                 }
                 <span class="group-hash" title="${escapeHtml(g.signature)}">${escapeHtml(g.signature)}</span>
               </div>
               <div class="btn-group">
-                <button type="button" class="btn btn-ghost btn-xs" data-group-keep-one="${escapeHtml(g.id)}">Tieni 1 copia</button>
-                <button type="button" class="btn btn-ghost btn-xs" data-group-clear="${escapeHtml(g.id)}">Deseleziona</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-group-keep-one="${escapeHtml(g.id)}">${escapeHtml(t("res.keepOne"))}</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-group-clear="${escapeHtml(g.id)}">${escapeHtml(t("res.clearGroup"))}</button>
               </div>
             </div>
             <div class="group-files">${filesHtml}</div>
@@ -958,7 +1127,7 @@
     const pag = $("resultsPagination");
     if (totalPages > 1) {
       pag.classList.remove("hidden");
-      $("pageInfo").textContent = `Pagina ${state.page + 1} di ${totalPages}`;
+      $("pageInfo").textContent = t("res.pageInfo", { page: state.page + 1, total: totalPages });
       $("btnPagePrev").disabled = state.page === 0;
       $("btnPageNext").disabled = state.page >= totalPages - 1;
     } else {
@@ -966,7 +1135,6 @@
     }
   }
 
-  // Smart bulk selectors
   function smartSelectKeep(strategy) {
     state.selectedFiles.clear();
     for (const g of state.allGroups) {
@@ -983,11 +1151,10 @@
     updateSelectionBar();
   }
 
-  // Directory Selection Modal
   function openDirSelectModal() {
     const tbody = $("dirSelectTableBody");
     if (!state.directories.length) {
-      tbody.innerHTML = `<tr><td colspan="4" class="empty-inline">Nessuna directory disponibile.</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="4" class="empty-inline">${escapeHtml(t("res.noFilterMatch"))}</td></tr>`;
     } else {
       tbody.innerHTML = state.directories
         .map(
@@ -998,9 +1165,9 @@
             <td>${escapeHtml(d.total_bytes_human)}</td>
             <td>
               <div class="btn-group wrap">
-                <button type="button" class="btn btn-primary btn-xs" data-ds-exact="${escapeHtml(d.directory)}">Seleziona</button>
-                <button type="button" class="btn btn-secondary btn-xs" data-ds-rec="${escapeHtml(d.directory)}">+ Sottodir</button>
-                <button type="button" class="btn btn-ghost btn-xs" data-ds-clear="${escapeHtml(d.directory)}">Deseleziona</button>
+                <button type="button" class="btn btn-primary btn-xs" data-ds-exact="${escapeHtml(d.directory)}">${escapeHtml(t("dirSelect.selectBtn"))}</button>
+                <button type="button" class="btn btn-secondary btn-xs" data-ds-rec="${escapeHtml(d.directory)}">${escapeHtml(t("dirSelect.selectRecBtn"))}</button>
+                <button type="button" class="btn btn-ghost btn-xs" data-ds-clear="${escapeHtml(d.directory)}">${escapeHtml(t("dirSelect.deselectBtn"))}</button>
               </div>
             </td>
           </tr>`
@@ -1031,7 +1198,7 @@
 
     const hlNote = $("delHardlinkNote");
     if (sum.hasHardlinks) {
-      hlNote.textContent = "Nota: alcuni file selezionati sono hardlink. Lo spazio su disco viene liberato solo quando l'ultimo hardlink allo stesso inode viene eliminato.";
+      hlNote.textContent = t("del.hardlinkNote");
       hlNote.classList.remove("hidden");
     } else {
       hlNote.classList.add("hidden");
@@ -1043,21 +1210,21 @@
 
     const execBtn = $("btnConfirmDeleteExec");
     if (hasAllCopies) {
-      $("delModalTitle").textContent = "⚠ Conferma eliminazione di TUTTE le copie";
+      $("delModalTitle").textContent = t("del.titleDanger");
       $("delAllCopiesList").innerHTML = sum.allCopiesGroups
         .map(
           (g) => `
           <div class="all-copy-group">
-            <strong>${escapeHtml(g.files[0].name)}</strong> (${escapeHtml(g.size_human)} — ${g.files.length} copie su ${g.files.length} selezionate)
+            <strong>${escapeHtml(g.files[0].name)}</strong> (${escapeHtml(t("del.groupSummary", { size: g.size_human, count: g.files.length, total: g.files.length }))})
             <ul>${g.files.map((f) => `<li>${escapeHtml(f.path)}</li>`).join("")}</ul>
           </div>`
         )
         .join("");
-      execBtn.textContent = "Elimina comunque TUTTE le copie";
+      execBtn.textContent = t("del.confirmAllBtn");
       execBtn.disabled = true;
     } else {
-      $("delModalTitle").textContent = "Conferma eliminazione duplicati";
-      execBtn.textContent = "Elimina definitivamente";
+      $("delModalTitle").textContent = t("del.titleSafe");
+      execBtn.textContent = t("del.confirmBtn");
       execBtn.disabled = false;
     }
 
@@ -1079,7 +1246,6 @@
       });
 
       if (res.status === "confirmation_required") {
-        // Server double-guard caught it
         openDeleteModal();
         showToast(res.message, "warning");
         return;
@@ -1087,13 +1253,14 @@
 
       closeModal("modalDeleteConfirm");
       state.selectedFiles.clear();
-      const msg = `Eliminati ${res.deleted_count} file (${res.freed_bytes_human} liberati).` +
-        (res.failed_count > 0 ? ` ${res.failed_count} errori.` : "");
-      showToast(msg, res.failed_count > 0 ? "warning" : "success", "Eliminazione completata");
+      const msg = res.failed_count > 0
+        ? t("toast.delCompletedErrMsg", { deleted: res.deleted_count, bytes: res.freed_bytes_human, failed: res.failed_count })
+        : t("toast.delCompletedMsg", { deleted: res.deleted_count, bytes: res.freed_bytes_human });
+      showToast(msg, res.failed_count > 0 ? "warning" : "success", t("toast.delCompletedTitle"));
       await loadResults(state.currentJobId);
       await loadNotifications(false);
     } catch (err) {
-      showToast(err.message, "error", "Errore eliminazione");
+      showToast(err.message, "error", t("toast.delErrorTitle"));
     } finally {
       execBtn.disabled = false;
     }
@@ -1106,7 +1273,7 @@
       const jobs = data.jobs || [];
       const tbody = $("historyTableBody");
       if (!jobs.length) {
-        tbody.innerHTML = `<tr><td colspan="8" class="empty-inline">Nessuna scansione registrata.</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="8" class="empty-inline">${escapeHtml(t("hist.empty"))}</td></tr>`;
       } else {
         tbody.innerHTML = jobs
           .map(
@@ -1114,15 +1281,15 @@
             <tr>
               <td>${escapeHtml(formatDate(j.started_at))}</td>
               <td><span class="status-chip status-${escapeHtml(j.status)}">${escapeHtml(statusLabel(j.status))}</span></td>
-              <td>${escapeHtml(j.algorithm_name || j.algorithm)}</td>
+              <td>${escapeHtml(algoName(j.algorithm, j.algorithm_name || j.algorithm))}</td>
               <td class="mono-cell">${escapeHtml((j.paths || []).join(", "))}</td>
               <td>${Number(j.percent || 0).toFixed(1)}%</td>
               <td>${Number(j.groups_found || 0)}</td>
               <td>${escapeHtml(j.wasted_bytes_human || "0 B")}</td>
               <td>
                 <div class="btn-group">
-                  ${j.status === "completed" ? `<button class="btn btn-primary btn-xs" data-open-job="${escapeHtml(j.job_id)}" type="button">Apri</button>` : ""}
-                  ${j.status !== "running" ? `<button class="btn btn-danger-outline btn-xs" data-clear-job="${escapeHtml(j.job_id)}" type="button">Rimuovi</button>` : ""}
+                  ${j.status === "completed" ? `<button class="btn btn-primary btn-xs" data-open-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.openBtn"))}</button>` : ""}
+                  ${j.status !== "running" ? `<button class="btn btn-danger-outline btn-xs" data-clear-job="${escapeHtml(j.job_id)}" type="button">${escapeHtml(t("hist.removeBtn"))}</button>` : ""}
                 </div>
               </td>
             </tr>`
@@ -1137,10 +1304,10 @@
         });
         tbody.querySelectorAll("[data-clear-job]").forEach((btn) => {
           btn.addEventListener("click", async () => {
-            if (!confirm("Rimuovere questa scansione e i relativi risultati?")) return;
+            if (!confirm(t("confirm.removeJob"))) return;
             try {
               await rpcCall("DuplicateFinder", "clearJob", { job_id: btn.dataset.clearJob });
-              showToast("Job rimosso dalla cronologia.", "info");
+              showToast(t("toast.jobRemoved"), "info");
               loadHistory();
             } catch (err) {
               showToast(err.message, "error");
@@ -1152,7 +1319,7 @@
       const deletions = data.deletions || [];
       const dtbody = $("deletionsTableBody");
       if (!deletions.length) {
-        dtbody.innerHTML = `<tr><td colspan="5" class="empty-inline">Nessuna eliminazione effettuata.</td></tr>`;
+        dtbody.innerHTML = `<tr><td colspan="5" class="empty-inline">${escapeHtml(t("hist.delEmpty"))}</td></tr>`;
       } else {
         dtbody.innerHTML = deletions
           .map(
@@ -1162,43 +1329,49 @@
               <td>${Number(d.deleted_count || 0)}</td>
               <td>${Number(d.failed_count || 0)}</td>
               <td>${escapeHtml(d.freed_bytes_human || "0 B")}</td>
-              <td>${d.all_copies_allowed && d.all_copies_groups_count > 0 ? `Sì (${d.all_copies_groups_count} gruppi)` : "No"}</td>
+              <td>${d.all_copies_allowed && d.all_copies_groups_count > 0 ? escapeHtml(t("hist.yesGroups", { count: d.all_copies_groups_count })) : escapeHtml(t("hist.no"))}</td>
             </tr>`
           )
           .join("");
       }
     } catch (err) {
-      showToast(err.message, "error", "Errore caricamento cronologia");
+      showToast(err.message, "error", t("toast.historyLoadError"));
     }
   }
 
   // ---------- Event Binding ----------
   function bindEvents() {
+    $("langSelect").addEventListener("change", async (e) => {
+      const val = e.target.value;
+      localStorage.setItem("omv_df_lang", val);
+      const nextCode = val === "auto" ? resolvePreferredLanguage(i18n.manifest) : val;
+      await loadLanguagePack(nextCode);
+      const autoOpt = $("langSelect").querySelector('option[value="auto"]');
+      if (autoOpt) autoOpt.textContent = t("nav.langAuto");
+    });
+
     $("btnAboutOpenSource").addEventListener("click", () => openModal("modalAbout"));
     $("btnOpenAboutFooter").addEventListener("click", () => openModal("modalAbout"));
     $("btnThemeToggle").addEventListener("click", toggleTheme);
 
     $("btnBrowserNotif").addEventListener("click", async () => {
       if (!("Notification" in window)) {
-        showToast("Il browser non supporta le notifiche desktop.", "warning");
+        showToast(t("toast.notifUnsupported"), "warning");
         return;
       }
       if (Notification.permission === "granted") {
         state.desktopNotifEnabled = !state.desktopNotifEnabled;
         localStorage.setItem("omv_df_desktop_notif", state.desktopNotifEnabled ? "1" : "0");
-        showToast(
-          state.desktopNotifEnabled ? "Notifiche desktop abilitate." : "Notifiche desktop disabilitate.",
-          "info"
-        );
+        showToast(t(state.desktopNotifEnabled ? "toast.notifEnabled" : "toast.notifDisabled"), "info");
         return;
       }
       const perm = await Notification.requestPermission();
       if (perm === "granted") {
         state.desktopNotifEnabled = true;
         localStorage.setItem("omv_df_desktop_notif", "1");
-        showToast("Notifiche desktop abilitate!", "success");
+        showToast(t("toast.notifEnabled"), "success");
       } else {
-        showToast("Permesso notifiche desktop negato.", "warning");
+        showToast(t("toast.notifDenied"), "warning");
       }
     });
 
@@ -1222,7 +1395,6 @@
     document.querySelectorAll("[data-goto-tab]").forEach((btn) => {
       btn.addEventListener("click", () => switchTab(btn.dataset.gotoTab));
     });
-
     document.querySelectorAll("[data-close-modal]").forEach((btn) => {
       btn.addEventListener("click", () => closeModal(btn.dataset.closeModal));
     });
@@ -1231,7 +1403,6 @@
       $("progressCard").scrollIntoView({ behavior: "smooth", block: "start" });
     });
 
-    // Scan paths
     $("btnAddManualPath").addEventListener("click", () => {
       addPath($("manualPathInput").value);
       $("manualPathInput").value = "";
@@ -1257,7 +1428,6 @@
       closeModal("modalDirBrowser");
     });
 
-    // Scan lifecycle
     $("btnStartScan").addEventListener("click", startScan);
     $("btnCancelScan").addEventListener("click", cancelScan);
     $("btnViewProgressResults").addEventListener("click", async () => {
@@ -1271,7 +1441,6 @@
       $("progressCard").classList.add("hidden");
     });
 
-    // Filters & sorting
     $("filterSearch").addEventListener("input", (e) => {
       state.filterSearch = e.target.value;
       state.page = 0;
@@ -1300,7 +1469,6 @@
       renderGroups();
     });
 
-    // Bulk selection buttons
     $("btnSelectKeepOldest").addEventListener("click", () => smartSelectKeep("oldest"));
     $("btnSelectKeepNewest").addEventListener("click", () => smartSelectKeep("newest"));
     $("btnSelectKeepShortest").addEventListener("click", () => smartSelectKeep("shortest"));
@@ -1316,7 +1484,6 @@
       updateSelectionBar();
     });
 
-    // Jump to at-risk groups
     $("selAllCopiesAlert").addEventListener("click", () => {
       state.filterOnlyAtRisk = true;
       $("filterOnlyAtRisk").checked = true;
@@ -1325,7 +1492,6 @@
       switchTab("results");
     });
 
-    // Deletion modal
     $("btnDeleteSelected").addEventListener("click", openDeleteModal);
     $("chkAcceptDeleteAllCopies").addEventListener("change", (e) => {
       $("btnConfirmDeleteExec").disabled = !e.target.checked;
@@ -1337,7 +1503,7 @@
       state.page = 0;
       renderGroups();
       switchTab("results");
-      showToast("Mostrati solo i gruppi a rischio: deseleziona manualmente almeno una copia per gruppo.", "info");
+      showToast(t("toast.manualDeselectHint"), "info");
     });
     $("btnChoiceAutoKeepOne").addEventListener("click", () => {
       const sum = getSelectionSummary();
@@ -1351,7 +1517,6 @@
     });
     $("btnConfirmDeleteExec").addEventListener("click", executeDeletion);
 
-    // History
     $("btnRefreshHistory").addEventListener("click", loadHistory);
     $("btnExportHistory").addEventListener("click", async () => {
       try {
@@ -1360,27 +1525,26 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
-        a.download = res.filename || "omv-duplicatefinder-cronologia.txt";
+        a.download = res.filename || "omv-duplicatefinder-history.txt";
         document.body.appendChild(a);
         a.click();
         a.remove();
         URL.revokeObjectURL(url);
       } catch (err) {
-        showToast(err.message, "error", "Errore esportazione cronologia");
+        showToast(err.message, "error", t("toast.historyExportError"));
       }
     });
     $("btnClearAllHistory").addEventListener("click", async () => {
-      if (!confirm("Eliminare tutta la cronologia delle scansioni e il registro eliminazioni?")) return;
+      if (!confirm(t("confirm.clearHistory"))) return;
       try {
         await rpcCall("DuplicateFinder", "clearAllHistory", {});
-        showToast("Cronologia eliminata.", "info");
+        showToast(t("toast.historyCleared"), "info");
         loadHistory();
       } catch (err) {
-        showToast(err.message, "error", "Errore eliminazione cronologia");
+        showToast(err.message, "error", t("toast.historyClearError"));
       }
     });
 
-    // Auth header buttons & modals
     $("btnChangePassHeader").addEventListener("click", () => openChangePasswordModal(false));
     $("btnLogout").addEventListener("click", async () => {
       try {
@@ -1391,7 +1555,7 @@
       state.dfToken = "";
       localStorage.removeItem("omv_df_token");
       if (state.pollTimer) clearTimeout(state.pollTimer);
-      updateAuthHeaderButtons(false);
+      updateAuthHeaderButtons(false, false);
       openModal("modalLogin");
     });
 
@@ -1429,7 +1593,7 @@
       const newPw = $("cpNewPass").value;
       const confPw = $("cpConfirmPass").value;
       if (newPw !== confPw) {
-        $("cpError").textContent = "Le due nuove password non coincidono.";
+        $("cpError").textContent = t("toast.passMismatch");
         $("cpError").classList.remove("hidden");
         return;
       }
@@ -1441,7 +1605,7 @@
         const wasForced = state.mustChangePassword;
         state.mustChangePassword = false;
         closeModal("modalChangePassword");
-        showToast("Password aggiornata con successo.", "success");
+        showToast(t("toast.passUpdated"), "success");
         if (wasForced) {
           bootstrap();
         }
@@ -1495,7 +1659,10 @@
     }
   }
 
-  initTheme();
-  bindEvents();
-  bootstrap();
+  (async () => {
+    initTheme();
+    await initI18n();
+    bindEvents();
+    await bootstrap();
+  })();
 })();

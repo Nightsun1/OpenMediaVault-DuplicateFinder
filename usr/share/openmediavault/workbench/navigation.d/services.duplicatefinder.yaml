@@ -2,7 +2,7 @@ version: "1.0"
 type: navigation-item
 data:
   path: "services.duplicatefinder"
-  text: _("Ricerca Duplicati")
+  text: _("Duplicate Finder")
   position: 65
   icon: "mdi:file-multiple"
   url: "/services/duplicatefinder/settings"

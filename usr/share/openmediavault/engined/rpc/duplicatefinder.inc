@@ -1,6 +1,6 @@
 <?php
 /**
- * OpenMediaVault Duplicate Finder - RPC Service (v1.3.0)
+ * OpenMediaVault Duplicate Finder - RPC Service (v1.4.0)
  *
  * Copyright (C) 2026 Armando Novara
  * License: GNU General Public License v3.0 or later (GPL-3.0-or-later)
@@ -498,7 +498,7 @@ class OMVRpcServiceDuplicateFinder extends \OMV\Rpc\ServiceAbstract {
         $hostOnly = parse_url($directUrl, PHP_URL_HOST) ?: 'IP-OMV';
 
         $lines = [];
-        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.3.0) ===';
+        $lines[] = '=== OpenMediaVault - Ricerca File Duplicati (v1.4.0) ===';
         $lines[] = 'Copyright (C) 2026 Armando Novara — Licenza Open Source GNU GPLv3';
         $lines[] = '';
         $lines[] = 'Servizio abilitato: ' . ($enabled ? 'Sì' : 'No (disabilitato)');

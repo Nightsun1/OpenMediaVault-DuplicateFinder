@@ -1,0 +1,29 @@
+{
+  "default": "en",
+  "languages": [
+    {
+      "code": "en",
+      "name": "English",
+      "bcp47": "en-GB",
+      "omvLocales": ["en_GB", "en_US", "en", "C"]
+    },
+    {
+      "code": "it",
+      "name": "Italiano",
+      "bcp47": "it-IT",
+      "omvLocales": ["it_IT", "it"]
+    },
+    {
+      "code": "de",
+      "name": "Deutsch",
+      "bcp47": "de-DE",
+      "omvLocales": ["de_DE", "de_AT", "de_CH", "de"]
+    },
+    {
+      "code": "fr",
+      "name": "Français",
+      "bcp47": "fr-FR",
+      "omvLocales": ["fr_FR", "fr_CA", "fr_CH", "fr"]
+    }
+  ]
+}

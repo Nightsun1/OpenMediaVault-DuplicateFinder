@@ -2,5 +2,5 @@ version: "1.0"
 type: route
 data:
   url: "/services/duplicatefinder/settings"
-  title: _("Impostazioni")
+  title: _("Settings")
   component: omv-services-duplicatefinder-settings-form-page

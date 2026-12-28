@@ -1,0 +1,101 @@
+# French translation for openmediavault-duplicatefinder
+# Copyright (C) 2026 Armando Novara
+# This file is distributed under the same license as the openmediavault-duplicatefinder package (GPL-3.0-or-later).
+msgid ""
+msgstr ""
+"Project-Id-Version: openmediavault-duplicatefinder 1.4.0\n"
+"POT-Creation-Date: 2026-12-28 14:00+0100\n"
+"PO-Revision-Date: 2026-12-28 14:00+0100\n"
+"Last-Translator: Armando Novara\n"
+"Language-Team: French\n"
+"Language: fr_FR\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Duplicate Finder"
+msgstr "Recherche de doublons"
+
+msgid "Settings"
+msgstr "Paramètres"
+
+msgid "Status & Access"
+msgstr "État et accès"
+
+msgid "Scan History"
+msgstr "Historique des analyses"
+
+msgid "Enable"
+msgstr "Activer"
+
+msgid "Enable or disable the Duplicate Finder service and dedicated web port. First Web UI login - username 'admin', password 'openmediavault' (password change required)."
+msgstr "Active ou désactive le service Recherche de doublons et le port web dédié. Première connexion Web UI - utilisateur 'admin', mot de passe 'openmediavault' (changement requis)."
+
+msgid "Web interface port"
+msgstr "Port de l'interface web"
+
+msgid "Dedicated port to access the Duplicate Finder web interface directly (e.g. 8089)."
+msgstr "Port dédié pour accéder directement à l'interface web (ex. 8089)."
+
+msgid "SSL certificate"
+msgstr "Certificat SSL"
+
+msgid "Select an OpenMediaVault SSL certificate to enable HTTPS on the dedicated port, or leave None for HTTP."
+msgstr "Sélectionnez un certificat SSL OpenMediaVault pour activer HTTPS sur le port dédié, ou laissez Aucun pour HTTP."
+
+msgid "New Web UI password"
+msgstr "Nouveau mot de passe Web UI"
+
+msgid "Leave empty to keep the current password. Minimum 8 characters to change it."
+msgstr "Laissez vide pour conserver le mot de passe actuel. Minimum 8 caractères pour le modifier."
+
+msgid "Confirm new Web UI password"
+msgstr "Confirmer le nouveau mot de passe Web UI"
+
+msgid "Start date"
+msgstr "Date de début"
+
+msgid "Status"
+msgstr "Statut"
+
+msgid "Running"
+msgstr "En cours"
+
+msgid "Completed"
+msgstr "Terminée"
+
+msgid "Cancelled"
+msgstr "Annulée"
+
+msgid "Error"
+msgstr "Erreur"
+
+msgid "Algorithm"
+msgstr "Algorithme"
+
+msgid "Paths"
+msgstr "Chemins"
+
+msgid "Progress %"
+msgstr "Progression %"
+
+msgid "Groups"
+msgstr "Groupes"
+
+msgid "Reclaimable space"
+msgstr "Espace récupérable"
+
+msgid "Export history to text file (.txt)"
+msgstr "Exporter l'historique en fichier texte (.txt)"
+
+msgid "Delete history entry"
+msgstr "Supprimer l'entrée d'historique"
+
+msgid "Delete this scan and its saved results?"
+msgstr "Supprimer cette analyse et ses résultats enregistrés ?"
+
+msgid "Clear all history"
+msgstr "Effacer tout l'historique"
+
+msgid "Clear all scan history and deletion logs? (Any currently running scan will not be interrupted)."
+msgstr "Effacer tout l'historique des analyses et les journaux de suppression ? (Les analyses en cours ne seront pas interrompues)."

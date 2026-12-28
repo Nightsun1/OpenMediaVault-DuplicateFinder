@@ -2,7 +2,7 @@ version: "1.0"
 type: navigation-item
 data:
   path: "services.duplicatefinder.settings"
-  text: _("Impostazioni")
+  text: _("Settings")
   position: 10
   icon: "mdi:cog"
   url: "/services/duplicatefinder/settings"

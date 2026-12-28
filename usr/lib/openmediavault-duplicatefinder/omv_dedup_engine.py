@@ -12,7 +12,7 @@ filesystem browsing, and server-validated safe file deletion.
 
 from __future__ import annotations
 
-APP_VERSION = "1.3.0"
+APP_VERSION = "1.4.0"
 APP_AUTHOR = "Armando Novara"
 APP_LICENSE = "GNU GPLv3"
 

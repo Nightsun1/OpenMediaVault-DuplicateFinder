@@ -13,13 +13,13 @@ data:
     fields:
       - type: checkbox
         name: enable
-        label: _("Abilita")
-        hint: _("Abilita o disabilita il servizio Ricerca Duplicati e la porta web dedicata. Primo accesso Web UI - utente 'admin', password 'openmediavault' (cambio password obbligatorio).")
+        label: _("Enable")
+        hint: _("Enable or disable the Duplicate Finder service and dedicated web port. First Web UI login - username 'admin', password 'openmediavault' (password change required).")
         value: true
       - type: numberInput
         name: port
-        label: _("Porta interfaccia web")
-        hint: _("Porta dedicata su cui raggiungere direttamente l'interfaccia web (es. 8089).")
+        label: _("Web interface port")
+        hint: _("Dedicated port to access the Duplicate Finder web interface directly (e.g. 8089).")
         value: 8089
         validators:
           required: true
@@ -28,8 +28,8 @@ data:
           patternType: port
       - type: select
         name: sslcertificateref
-        label: _("Certificato SSL")
-        hint: _("Seleziona un certificato SSL di OpenMediaVault per abilitare HTTPS sulla porta dedicata, oppure lascia su Nessuno per usare HTTP.")
+        label: _("SSL certificate")
+        hint: _("Select an OpenMediaVault SSL certificate to enable HTTPS on the dedicated port, or leave None for HTTP.")
         value: ""
         textField: name
         valueField: uuid
@@ -40,15 +40,15 @@ data:
               method: getSslCertificates
       - type: passwordInput
         name: new_password
-        label: _("Nuova password Web UI")
-        hint: _("Lascia vuoto per mantenere la password attuale. Minimo 8 caratteri per cambiarla.")
+        label: _("New Web UI password")
+        hint: _("Leave empty to keep the current password. Minimum 8 characters to change it.")
         value: ""
         autocomplete: new-password
         validators:
           minLength: 8
       - type: passwordInput
         name: new_password_confirm
-        label: _("Conferma nuova password Web UI")
+        label: _("Confirm new Web UI password")
         value: ""
         autocomplete: new-password
         validators:

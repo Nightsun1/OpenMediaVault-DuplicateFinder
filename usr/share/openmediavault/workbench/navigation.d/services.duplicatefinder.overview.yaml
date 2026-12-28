@@ -2,7 +2,7 @@ version: "1.0"
 type: navigation-item
 data:
   path: "services.duplicatefinder.overview"
-  text: _("Stato e Accesso")
+  text: _("Status & Access")
   position: 20
   icon: "mdi:information-outline"
   url: "/services/duplicatefinder/overview"

@@ -78,7 +78,7 @@ Copia la cartella `openmediavault-duplicatefinder` sul tuo server OpenMediaVault
 cd openmediavault-duplicatefinder
 chmod +x build-deb.sh
 ./build-deb.sh
-sudo dpkg -i openmediavault-duplicatefinder_1.3.0_all.deb
+sudo dpkg -i openmediavault-duplicatefinder_1.4.0_all.deb
 sudo apt-get install -f
 ```
 
@@ -116,3 +116,13 @@ Apri quindi `http://127.0.0.1:8089/duplicatefinder/`.
 - **Autore e Proprietà Intellettuale**: Armando Novara
 - **Copyright**: © 2026 Armando Novara
 - **Licenza**: Distribuito come software Open Source sotto licenza **GNU General Public License v3.0 o successiva (GPLv3+)** — vedi [LICENSE](LICENSE).
+
+## Supporto Multilingua e aggiunta nuove lingue
+
+Il plugin supporta nativamente **Inglese, Italiano, Tedesco e Francese** seguendo la stessa logica di OpenMediaVault:
+1. **OMV Workbench (`Servizi → Ricerca Duplicati`)**: usa file standard GNU gettext `.po` in `/usr/share/openmediavault/locale/<lingua>/openmediavault-duplicatefinder.po` (con template `.pot` incluso), compilati automaticamente da `omv-mkworkbench i18n`.
+2. **Web UI (`/duplicatefinder/` e porta dedicata)**: carica i file esterni JSON in `/var/www/openmediavault-duplicatefinder/i18n/` (`languages.json`, `en.json`, `it.json`, `de.json`, `fr.json`) e rileva automaticamente la lingua impostata in OpenMediaVault (`localStorage.locale`) o dal browser.
+
+Per aggiungere una nuova lingua (es. Spagnolo `es_ES`):
+1. Copia `usr/share/openmediavault/locale/openmediavault-duplicatefinder.pot` in `usr/share/openmediavault/locale/es_ES/openmediavault-duplicatefinder.po` e traduci i `msgstr`, poi esegui `sudo omv-mkworkbench i18n`.
+2. Copia `var/www/openmediavault-duplicatefinder/i18n/en.json` in `es.json`, traducilo e aggiungi la voce `es` in `i18n/languages.json`.

@@ -16,12 +16,12 @@ data:
         get:
           method: getHistoryList
     columns:
-      - name: _("Data Avvio")
+      - name: _("Start date")
         prop: started_at
         flexGrow: 1
         sortable: true
         cellTemplateName: localeDateTime
-      - name: _("Stato")
+      - name: _("Status")
         prop: status
         flexGrow: 1
         sortable: true
@@ -29,45 +29,45 @@ data:
         cellTemplateConfig:
           map:
             running:
-              value: _("In corso")
+              value: _("Running")
               class: omv-background-color-pair-info
             completed:
-              value: _("Completata")
+              value: _("Completed")
               class: omv-background-color-pair-success
             cancelled:
-              value: _("Annullata")
+              value: _("Cancelled")
               class: omv-background-color-pair-warning
             error:
-              value: _("Errore")
+              value: _("Error")
               class: omv-background-color-pair-danger
-      - name: _("Algoritmo")
+      - name: _("Algorithm")
         prop: algorithm_name
         flexGrow: 1
         sortable: true
-      - name: _("Percorsi")
+      - name: _("Paths")
         prop: paths
         flexGrow: 2
-      - name: _("Progresso %")
+      - name: _("Progress %")
         prop: percent
         flexGrow: 1
         sortable: true
-      - name: _("Gruppi")
+      - name: _("Groups")
         prop: groups_found
         flexGrow: 1
         sortable: true
-      - name: _("Spazio Recuperabile")
+      - name: _("Reclaimable space")
         prop: wasted_bytes_human
         flexGrow: 1
         sortable: true
     actions:
       - type: iconButton
-        tooltip: _("Esporta cronologia in file di testo (.txt)")
+        tooltip: _("Export history to text file (.txt)")
         icon: mdi:download
         execute:
           type: url
           url: "/download?service=DuplicateFinder&method=downloadHistory"
       - type: iconButton
-        tooltip: _("Elimina voce cronologia")
+        tooltip: _("Delete history entry")
         icon: delete
         enabledConstraints:
           minSelected: 1
@@ -79,7 +79,7 @@ data:
               arg1: running
         confirmationDialogConfig:
           template: confirmation
-          message: _("Eliminare questa scansione e i relativi risultati salvati?")
+          message: _("Delete this scan and its saved results?")
         execute:
           type: request
           request:
@@ -88,11 +88,11 @@ data:
             params:
               job_id: "{{ _selected[0].job_id }}"
       - type: iconButton
-        tooltip: _("Elimina tutta la cronologia")
+        tooltip: _("Clear all history")
         icon: mdi:delete-sweep
         confirmationDialogConfig:
           template: confirmation
-          message: _("Eliminare tutta la cronologia delle scansioni e il registro eliminazioni? (Le eventuali scansioni attualmente in corso non verranno interrotte).")
+          message: _("Clear all scan history and deletion logs? (Any currently running scan will not be interrupted).")
         execute:
           type: request
           request:
