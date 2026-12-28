@@ -1,6 +1,6 @@
 # openmediavault-duplicatefinder
 
-Plugin per **OpenMediaVault (6 / 7 / 8)** che si integra nell'interfaccia Workbench e permette di cercare, monitorare in background, notificare e rimuovere in sicurezza i file duplicati su uno o più percorsi del filesystem Linux.
+Plugin open-source (**v1.6.1**, GNU GPLv3+) per **OpenMediaVault (6 / 7 / 8)** che si integra nell'interfaccia Workbench e permette di cercare, monitorare in background, mettere in pausa/riprendere, visualizzare in anteprima, notificare e rimuovere in sicurezza i file duplicati su uno o più percorsi del filesystem Linux.
 
 ## Funzionalità principali
 
@@ -21,50 +21,71 @@ Plugin per **OpenMediaVault (6 / 7 / 8)** che si integra nell'interfaccia Workbe
      | **Solo Nome file + Dimensione** | `name_size` | Istantanea | Bassa (nessuna lettura contenuto) |
    - Opzioni avanzate: dimensione min/max, esclusioni glob, inclusione file nascosti, gestione hardlink, limite stesso filesystem, **doppia verifica byte-per-byte**, symlink.
 
-2. **Esecuzione in background con percentuale di progresso**
+2. **Esecuzione in background, Pausa/Ripresa e Anteprima in tempo reale**
    - La scansione viene avviata come processo worker distaccato (`start_new_session=True`), salvando lo stato in modo atomico in `/var/lib/openmediavault-duplicatefinder/`.
    - Mostra **percentuale di avanzamento**, fase corrente, file analizzati, candidati, velocità (MB/s), tempo residuo stimato (ETA), file corrente, gruppi e spazio recuperabile.
-   - Puoi chiudere la pagina o continuare a usare normalmente OpenMediaVault: al rientro ritrovi il progresso aggiornato e puoi annullare la scansione in qualsiasi momento.
+   - Puoi mettere **in pausa** la scansione e **riprenderla** successivamente dal punto esatto, oppure annullarla.
+   - In **Risultati Duplicati**, durante una scansione attiva puoi abilitare il flag **"Mostra i file duplicati trovati in tempo reale"** per vedere i gruppi duplicati man mano che vengono scoperti.
 
-3. **Notifiche al completamento e gestione duplicati**
+3. **Notifiche, Gestione Risultati, Paginazione e Anteprima File**
    - Al termine della scansione viene salvata una **notifica persistente** nel centro notifiche interno, mostrato un **toast** e (se abilitate) una **notifica desktop del browser**.
-   - Pagina **Risultati Duplicati** con gruppi ordinabili e filtrabili (ricerca, directory, solo gruppi a rischio).
+   - Pagina **Risultati Duplicati** con gruppi ordinabili e filtrabili (ricerca, directory, solo gruppi a rischio) e selettore di risultati per pagina (`50`, `100`, `250`, `500`, `1000`, `Tutti`).
    - Selezione manuale tramite checkbox, selezione multipla smart (*Mantieni più vecchio*, *Mantieni più recente*, *Mantieni percorso più corto*), e pulsante diretto **"Seleziona files in questa directory"** sia su ogni riga sia tramite la finestra dedicata *"Seleziona file per directory…"*.
+   - **Anteprima leggera lato browser** (`preview.php` con supporto HTTP `Range 206` e validazione rigorosa sui soli file dei risultati): consente di visualizzare immagini, riprodurre video/audio e leggere file di testo/log (primi 256 KB) direttamente dalla lista prima di decidere cosa eliminare.
 
 4. **Calcolo spazio liberato e protezione contro la cancellazione di tutte le copie**
    - Barra inferiore sempre visibile con **numero di file selezionati** e **spazio totale che sarà liberato** (con gestione corretta degli hardlink).
-   - **Avviso critico immediato** (sia in interfaccia grafica **sia** lato server!) se in uno o più gruppi hai selezionato **tutte le copie** del file anziché solo i duplicati.
-   - In quel caso devi scegliere esplicitamente tra:
-     1. **Deselezionare una copia manualmente** (il filtro mostra subito i gruppi a rischio),
-     2. **Mantenere automaticamente 1 copia per gruppo**, oppure
-     3. **Accettare consapevolmente** (spuntando la casella di conferma) l'eliminazione definitiva di tutte le copie identiche.
+   - **Avviso critico immediato** (sia in interfaccia grafica **sia** lato server!) se in uno o più gruppi hai selezionato **tutte le copie** del file anziché solo i duplicati, con scelta esplicita tra deselezionare manualmente, mantenere 1 copia automatica per gruppo oppure confermare l'eliminazione definitiva di tutte le copie.
+
+5. **Integrazione OMV, Porta dedicata, SSL, Autenticazione e Esportazione Cronologia**
+   - In **OpenMediaVault → Servizi → Ricerca Duplicati**:
+     - **Impostazioni**: abilita/disabilita il servizio, cambia la porta web dedicata (predefinita `8089`), seleziona un **Certificato SSL** di OMV per HTTPS, cambia la password di accesso alla Web UI.
+     - **Stato e Accesso**: stato live del servizio, URL diretto e note sulle credenziali iniziali.
+     - **Cronologia Scansioni**: visualizza le scansioni, elimina singole voci o tutta la cronologia, esporta il riepilogo in `.txt` oppure **esporta la cronologia completa con tutti i file duplicati**.
+   - **Accesso Web UI**: credenziali predefinite `admin` / `openmediavault` con **cambio password obbligatorio al primo accesso** (ripristinabile via SSH con `sudo omv-duplicatefinder auth-reset`).
 
 ## Struttura del progetto
 
 ```text
 openmediavault-duplicatefinder/
+├── LICENSE
+├── README.md
+├── build-deb.sh
 ├── usr/
 │   ├── bin/omv-duplicatefinder
 │   ├── lib/openmediavault-duplicatefinder/omv_dedup_engine.py
 │   └── share/openmediavault/
 │       ├── datamodels/rpc.duplicatefinder.json
 │       ├── engined/rpc/duplicatefinder.inc
+│       ├── locale/
+│       │   ├── openmediavault-duplicatefinder.pot
+│       │   ├── de_DE/openmediavault-duplicatefinder.po
+│       │   ├── fr_FR/openmediavault-duplicatefinder.po
+│       │   └── it_IT/openmediavault-duplicatefinder.po
 │       └── workbench/
-│           ├── navigation.d/services.duplicatefinder.yaml
-│           ├── route.d/services.duplicatefinder.yaml
+│           ├── navigation.d/services.duplicatefinder*.yaml
+│           ├── route.d/services.duplicatefinder.*.yaml
 │           └── component.d/
-│               ├── omv-services-duplicatefinder-tabs-page.yaml
+│               ├── omv-services-duplicatefinder-settings-form-page.yaml
 │               ├── omv-services-duplicatefinder-overview-page.yaml
 │               └── omv-services-duplicatefinder-history-datatable-page.yaml
 ├── etc/nginx/openmediavault-webgui.d/openmediavault-duplicatefinder.conf
 ├── var/www/openmediavault-duplicatefinder/
 │   ├── index.html
 │   ├── styles.css
-│   └── app.js
+│   ├── app.js
+│   ├── api.php
+│   ├── export.php
+│   ├── preview.php
+│   └── i18n/
+│       ├── languages.json
+│       ├── en.json
+│       ├── it.json
+│       ├── de.json
+│       └── fr.json
 ├── debian/
 │   ├── control, rules, install, postinst, postrm, changelog, copyright
 │   └── source/format
-├── build-deb.sh
 └── tests/
     ├── test_engine.py
     └── dev_server.py
@@ -83,15 +104,15 @@ sudo apt-get install -f
 ```
 
 Dopo l'installazione:
-1. Ricarica la pagina web di OpenMediaVault (Ctrl+F5).
-2. Vai nel menu laterale **Servizi → Ricerca Duplicati**.
-3. Clicca **Apri Interfaccia Completa** (raggiungibile anche direttamente su `http://<ip-omv>/duplicatefinder/`, sulla stessa origine e sessione autenticata di OMV).
+1. Ricarica la pagina web di OpenMediaVault (**Ctrl+Shift+R**).
+2. Vai nel menu laterale **Servizi → Ricerca Duplicati** per configurare porta, certificato SSL o abilitazione.
+3. Apri **`http://<ip-omv>/duplicatefinder/`** oppure **`http://<ip-omv>:8089/`** ed effettua il primo accesso con utente `admin` e password `openmediavault` (ti verrà richiesto il cambio password obbligatorio).
 
 ### Disinstallazione
 
 ```bash
 sudo apt-get remove openmediavault-duplicatefinder
-# Oppure per rimuovere anche cronologia e notifiche:
+# Oppure per rimuovere anche cronologia, impostazioni e notifiche:
 sudo apt-get purge openmediavault-duplicatefinder
 ```
 
@@ -106,7 +127,7 @@ python3 -m unittest tests/test_engine.py -v
 Avviare un'anteprima locale dell'interfaccia web collegata al motore reale:
 
 ```bash
-python3 tests/dev_server.py --port 8089
+python3 tests/dev_server.py --host 0.0.0.0 --port 8089
 ```
 
 Apri quindi `http://127.0.0.1:8089/duplicatefinder/`.
