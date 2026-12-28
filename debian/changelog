@@ -1,3 +1,11 @@
+openmediavault-duplicatefinder (1.6.1) stable; urgency=medium
+
+  * Fixed preview.php authentication for existing sessions (cookie auto-sync
+    in authStatus + token query param fallback)
+  * Restricted Content-Security-Policy: sandbox to SVG/HTML only (not MP4/media)
+  * Added probe mode so UI reports exact HTTP 401/403 permission errors instead
+    of generic codec error, and added openmediavault-webgui to 'users' group
+
 openmediavault-duplicatefinder (1.6.0) stable; urgency=medium
 
   * Added lightweight, browser-decoded file preview (images, video/audio with

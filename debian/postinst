@@ -45,6 +45,11 @@ EOF
             chmod 0755 /usr/lib/openmediavault-duplicatefinder/omv_dedup_engine.py
         fi
 
+        # Allow OMV php-fpm user to read standard OMV shared folders (group 'users')
+        if id openmediavault-webgui >/dev/null 2>&1 && getent group users >/dev/null 2>&1; then
+            usermod -aG users openmediavault-webgui >/dev/null 2>&1 || true
+        fi
+
         # Point webgui.d export.php fastcgi_pass to actual OMV PHP-FPM socket
         PHP_SOCK="$(detect_php_sock)"
         if [ -f "${WEBGUI_CONF}" ]; then

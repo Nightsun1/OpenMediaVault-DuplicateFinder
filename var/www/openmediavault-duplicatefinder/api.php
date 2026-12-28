@@ -69,6 +69,14 @@ $rpcMode = \OMV\Rpc\Rpc::MODE_REMOTE;
 try {
     if ($method === 'authStatus') {
         $resp = \OMV\Rpc\Rpc::call('DuplicateFinder', 'authStatus', ['token' => $token], $adminContext, $rpcMode);
+        if (!empty($resp['authenticated']) && $token !== '' && empty($_COOKIE['omv_df_token'])) {
+            setcookie('omv_df_token', $token, [
+                'expires' => time() + 86400,
+                'path' => '/',
+                'httponly' => true,
+                'samesite' => 'Strict',
+            ]);
+        }
         echo json_encode(['response' => $resp, 'error' => null], JSON_UNESCAPED_UNICODE);
         exit;
     }

@@ -8,10 +8,10 @@ require_once("openmediavault/globals.inc");
 require_once("openmediavault/functions.inc");
 require_once("openmediavault/autoloader.inc");
 
-$token = trim((string)($_SERVER['HTTP_X_DF_TOKEN'] ?? ($_COOKIE['omv_df_token'] ?? '')));
+$token = trim((string)($_SERVER['HTTP_X_DF_TOKEN'] ?? ($_COOKIE['omv_df_token'] ?? ($_GET['token'] ?? ''))));
 $jobId = trim((string)($_GET['job_id'] ?? ''));
 $targetPath = (string)($_GET['path'] ?? '');
-$mode = (string)($_GET['mode'] ?? 'media'); // media | text | download
+$mode = (string)($_GET['mode'] ?? 'media'); // media | text | download | probe
 
 $adminContext = ['username' => 'admin', 'role' => OMV_ROLE_ADMINISTRATOR];
 $rpcMode = \OMV\Rpc\Rpc::MODE_REMOTE;
@@ -46,6 +46,13 @@ $fileSize = (int)$info['size'];
 
 if (!is_file($realPath) || !is_readable($realPath)) {
     sendJsonError(403, 'Permessi insufficienti per leggere il file dal server web (utente openmediavault-webgui).');
+}
+
+if ($mode === 'probe') {
+    header('Content-Type: application/json; charset=utf-8');
+    header('Cache-Control: no-store');
+    echo json_encode(['ok' => true, 'readable' => true, 'size' => $fileSize], JSON_UNESCAPED_UNICODE);
+    exit;
 }
 
 // Text preview mode: return first 256 KiB as JSON
@@ -94,7 +101,9 @@ if ($mime === 'application/octet-stream' && function_exists('mime_content_type')
 }
 
 header('X-Content-Type-Options: nosniff');
-header('Content-Security-Policy: sandbox');
+if (in_array($ext, ['svg', 'html', 'htm', 'xhtml', 'xml'], true)) {
+    header('Content-Security-Policy: sandbox');
+}
 header('Accept-Ranges: bytes');
 header('Cache-Control: private, max-age=60');
 

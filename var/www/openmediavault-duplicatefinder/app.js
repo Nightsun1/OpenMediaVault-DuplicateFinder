@@ -1361,7 +1361,31 @@
       path: filePath,
       mode: mode,
     });
+    if (state.dfToken) {
+      qs.set("token", state.dfToken);
+    }
     return `${PREVIEW_ENDPOINT}?${qs.toString()}`;
+  }
+
+  async function reportMediaPreviewError(filePath, fallbackMsg) {
+    try {
+      const headers = {};
+      if (state.dfToken) headers["X-DF-TOKEN"] = state.dfToken;
+      const res = await fetch(buildPreviewUrl(filePath, "probe"), {
+        credentials: "same-origin",
+        headers,
+      });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        $("previewError").textContent = (data && data.error) || `HTTP ${res.status}`;
+        $("previewError").classList.remove("hidden");
+        return;
+      }
+    } catch {
+      // ignore probe failure
+    }
+    $("previewError").textContent = fallbackMsg;
+    $("previewError").classList.remove("hidden");
   }
 
   function updatePreviewSelectButton() {
@@ -1439,30 +1463,21 @@
       const img = document.createElement("img");
       img.alt = f.name;
       img.src = mediaUrl;
-      img.onerror = () => {
-        $("previewError").textContent = t("preview.loadError");
-        $("previewError").classList.remove("hidden");
-      };
+      img.onerror = () => reportMediaPreviewError(filePath, t("preview.loadError"));
       stage.appendChild(img);
     } else if (kind === "video") {
       const vid = document.createElement("video");
       vid.controls = true;
       vid.preload = "metadata";
       vid.src = mediaUrl;
-      vid.onerror = () => {
-        $("previewError").textContent = t("preview.codecError");
-        $("previewError").classList.remove("hidden");
-      };
+      vid.onerror = () => reportMediaPreviewError(filePath, t("preview.codecError"));
       stage.appendChild(vid);
     } else if (kind === "audio") {
       const aud = document.createElement("audio");
       aud.controls = true;
       aud.preload = "metadata";
       aud.src = mediaUrl;
-      aud.onerror = () => {
-        $("previewError").textContent = t("preview.codecError");
-        $("previewError").classList.remove("hidden");
-      };
+      aud.onerror = () => reportMediaPreviewError(filePath, t("preview.codecError"));
       stage.appendChild(aud);
     }
   }
